@@ -122,6 +122,29 @@ def test_safe_removing_while_logging(capsys):
     assert sink.stopped
 
 
+def test_logging_to_other_sink_while_stopping(writer):
+    thread = Thread(target=logger.info, args=("Some message",))
+
+    class StoppingSink:
+        def write(self, message):
+            pass
+
+        def stop(self):
+            thread.start()
+            thread.join(timeout=5)
+            self.log_finished = not thread.is_alive()
+
+    sink = StoppingSink()
+    i = logger.add(sink, catch=False)
+    logger.add(writer, format="{message}", catch=False)
+
+    logger.remove(i)
+    thread.join()
+
+    assert sink.log_finished
+    assert writer.read() == "Some message\n"
+
+
 def test_safe_removing_all_while_logging(capsys):
     barrier = Barrier(2)
 
