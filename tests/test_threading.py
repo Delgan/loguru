@@ -10,18 +10,26 @@ class NonSafeSink:
         self.sleep_time = sleep_time
         self.stop_time = stop_time
         self.written = ""
+        self.writing = False
         self.stopped = False
 
     def write(self, message):
         if self.stopped:
             raise RuntimeError("Can't write on stopped sink")
 
-        length = len(message) // 2
-        self.written += message[:length]
-        time.sleep(self.sleep_time)
-        self.written += message[length:]
+        self.writing = True
+        try:
+            length = len(message) // 2
+            self.written += message[:length]
+            time.sleep(self.sleep_time)
+            self.written += message[length:]
+        finally:
+            self.writing = False
 
     def stop(self):
+        if self.writing:
+            raise RuntimeError("Can't stop sink during a write")
+
         time.sleep(self.stop_time)
         self.stopped = True
 
@@ -50,7 +58,7 @@ def test_safe_logging():
     assert sink.written in ("___0___\n___1___\n", "___1___\n___0___\n")
 
 
-def test_safe_adding_while_logging(writer):
+def test_safe_adding_while_logging():
     barrier = Barrier(2)
     counter = itertools.count()
 
@@ -111,6 +119,30 @@ def test_safe_removing_while_logging(capsys):
     assert out == ""
     assert err == ""
     assert sink.written == "aaa0bbb\n"
+    assert sink.stopped
+
+
+def test_logging_to_other_sink_while_stopping(writer):
+    thread = Thread(target=logger.info, args=("Some message",))
+
+    class StoppingSink:
+        def write(self, message):
+            pass
+
+        def stop(self):
+            thread.start()
+            thread.join(timeout=5)
+            self.log_finished = not thread.is_alive()
+
+    sink = StoppingSink()
+    i = logger.add(sink, catch=False)
+    logger.add(writer, format="{message}", catch=False)
+
+    logger.remove(i)
+    thread.join()
+
+    assert sink.log_finished
+    assert writer.read() == "Some message\n"
 
 
 def test_safe_removing_all_while_logging(capsys):
