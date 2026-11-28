@@ -1,5 +1,5 @@
 import itertools
-from threading import Barrier, Event, Lock, Thread
+from threading import Barrier, Event, Thread
 
 import pytest
 
@@ -12,8 +12,8 @@ TIMEOUT = 5
 class ObservedLock:
     """Handler lock which records when a thread has to wait for it."""
 
-    def __init__(self):
-        self._lock = Lock()
+    def __init__(self, warped_lock):
+        self._lock = warped_lock
         self.contended = Event()
 
     def __enter__(self):
@@ -29,13 +29,17 @@ class ObservedLock:
 def handler_locks(monkeypatch):
     locks = []
 
+    original_create_handler_lock = loguru._handler.create_handler_lock
+
     def create_handler_lock():
-        lock = ObservedLock()
+        warped_lock = original_create_handler_lock()
+        lock = ObservedLock(warped_lock)
         locks.append(lock)
         return lock
 
-    monkeypatch.setattr(loguru._handler, "create_handler_lock", create_handler_lock)
-    return locks
+    with monkeypatch.context() as context:
+        context.setattr(loguru._handler, "create_handler_lock", create_handler_lock)
+        yield locks
 
 
 class NonSafeSink:
