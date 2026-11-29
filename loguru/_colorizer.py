@@ -429,10 +429,14 @@ class Colorizer:
             parser.feed(literal_text, raw=recursive)
 
             if field_name is not None:
-                # Like "str.format()", the numbering is determined by the first part of the field
-                # name, which can be followed by attributes or indexes: "{[0]}", "{.real}".
-                first_part = re.match(r"[^.\[]*", field_name).group()
-                if first_part == "":
+                # This is (almost) equivalent to `formatter_field_name_split()` (which is private).
+                field_first = field_name
+                if "." in field_first:
+                    field_first = field_first.partition(".")[0]
+                if "[" in field_first:
+                    field_first = field_first.partition("[")[0]
+
+                if field_first == "":
                     if auto_arg_index is False:
                         raise ValueError(
                             "cannot switch from manual field "
@@ -441,7 +445,7 @@ class Colorizer:
                         )
                     field_name = str(auto_arg_index) + field_name
                     auto_arg_index += 1
-                elif first_part.isdecimal():
+                elif field_first.isdecimal():
                     if auto_arg_index:
                         raise ValueError(
                             "cannot switch from automatic field "
