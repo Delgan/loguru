@@ -449,6 +449,13 @@ def test_colors_with_indexing_in_field_name(writer, colorize, message, args, exp
 
 
 @pytest.mark.parametrize("colorize", [True, False])
+def test_colors_treat_non_decimal_digit_as_named_field(writer, colorize):
+    logger.add(writer, format="{message}", colorize=colorize)
+    logger.opt(colors=True).info("<red>{}</red> {²}", "foo", **{"²": "bar"})
+    assert writer.read() == parse("<red>foo</red> bar\n", strip=not colorize)
+
+
+@pytest.mark.parametrize("colorize", [True, False])
 @pytest.mark.parametrize(("message", "args"), [("{1} {}", (1, 2, 3)), ("{0.real} {}", (5, 6))])
 def test_colors_cannot_switch_from_manual_to_automatic_indexing(writer, colorize, message, args):
     logger.add(writer, format="{message}", colorize=colorize)
