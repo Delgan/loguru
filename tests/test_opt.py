@@ -432,15 +432,51 @@ def test_colors_with_manual_indexing(writer, colorize):
 
 
 @pytest.mark.parametrize("colorize", [True, False])
-@pytest.mark.parametrize("message", ["{} {0}", "{1} {}"])
-def test_colors_with_invalid_indexing(writer, colorize, message):
+@pytest.mark.parametrize(
+    ("message", "args", "expected"),
+    [
+        ("{[0]}", ([1, 2],), "1"),
+        ("{.real}", (5,), "5"),
+        ("{} {[1]}", ("a", [7, 8]), "a 8"),
+        ("{[0]} {.real}", ([4], 5), "4 5"),
+        ("{0.real} {1[0]}", (5, [6]), "5 6"),
+    ],
+)
+def test_colors_with_indexing_in_field_name(writer, colorize, message, args, expected):
+    logger.add(writer, format="{message}", colorize=colorize)
+    logger.opt(colors=True).info(message, *args)
+    assert writer.read() == expected + "\n"
+
+
+@pytest.mark.parametrize("colorize", [True, False])
+def test_colors_treat_non_decimal_digit_as_named_field(writer, colorize):
+    logger.add(writer, format="{message}", colorize=colorize)
+    logger.opt(colors=True).info("<red>{}</red> {²}", "foo", **{"²": "bar"})
+    assert writer.read() == parse("<red>foo</red> bar\n", strip=not colorize)
+
+
+@pytest.mark.parametrize("colorize", [True, False])
+@pytest.mark.parametrize(("message", "args"), [("{1} {}", (1, 2, 3)), ("{0.real} {}", (5, 6))])
+def test_colors_cannot_switch_from_manual_to_automatic_indexing(writer, colorize, message, args):
     logger.add(writer, format="{message}", colorize=colorize)
 
     with pytest.raises(
         ValueError,
-        match="cannot switch from manual field specification to automatic field numbering",
+        match=r"^cannot switch from manual field specification to automatic field numbering$",
     ):
-        logger.opt(colors=True).debug(message, 1, 2, 3)
+        logger.opt(colors=True).debug(message, *args)
+
+
+@pytest.mark.parametrize("colorize", [True, False])
+@pytest.mark.parametrize(("message", "args"), [("{} {0}", (1, 2, 3)), ("{[0]} {1}", ([5], 6))])
+def test_colors_cannot_switch_from_automatic_to_manual_indexing(writer, colorize, message, args):
+    logger.add(writer, format="{message}", colorize=colorize)
+
+    with pytest.raises(
+        ValueError,
+        match=r"^cannot switch from automatic field numbering to manual field specification$",
+    ):
+        logger.opt(colors=True).debug(message, *args)
 
 
 def test_raw(writer):
