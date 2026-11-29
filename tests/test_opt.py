@@ -449,27 +449,27 @@ def test_colors_with_indexing_in_field_name(writer, colorize, message, args, exp
 
 
 @pytest.mark.parametrize("colorize", [True, False])
-@pytest.mark.parametrize(("message", "args"), [("{0.real} {}", (5, 6)), ("{[0]} {1}", ([5], 6))])
-def test_colors_with_invalid_indexing_in_field_name(writer, colorize, message, args):
+@pytest.mark.parametrize(("message", "args"), [("{1} {}", (1, 2, 3)), ("{0.real} {}", (5, 6))])
+def test_colors_cannot_switch_from_manual_to_automatic_indexing(writer, colorize, message, args):
     logger.add(writer, format="{message}", colorize=colorize)
 
     with pytest.raises(
         ValueError,
-        match="cannot switch from manual field specification to automatic field numbering",
+        match=r"^cannot switch from manual field specification to automatic field numbering$",
     ):
         logger.opt(colors=True).debug(message, *args)
 
 
 @pytest.mark.parametrize("colorize", [True, False])
-@pytest.mark.parametrize("message", ["{} {0}", "{1} {}"])
-def test_colors_with_invalid_indexing(writer, colorize, message):
+@pytest.mark.parametrize(("message", "args"), [("{} {0}", (1, 2, 3)), ("{[0]} {1}", ([5], 6))])
+def test_colors_cannot_switch_from_automatic_to_manual_indexing(writer, colorize, message, args):
     logger.add(writer, format="{message}", colorize=colorize)
 
     with pytest.raises(
         ValueError,
-        match="cannot switch from manual field specification to automatic field numbering",
+        match=r"^cannot switch from automatic field numbering to manual field specification$",
     ):
-        logger.opt(colors=True).debug(message, 1, 2, 3)
+        logger.opt(colors=True).debug(message, *args)
 
 
 def test_raw(writer):

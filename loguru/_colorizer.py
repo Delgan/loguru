@@ -444,9 +444,9 @@ class Colorizer:
                 elif first_part.isdecimal():
                     if auto_arg_index:
                         raise ValueError(
-                            "cannot switch from manual field "
-                            "specification to automatic field "
-                            "numbering"
+                            "cannot switch from automatic field "
+                            "numbering to manual field "
+                            "specification"
                         )
                     auto_arg_index = False
 
