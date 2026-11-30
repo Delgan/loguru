@@ -675,3 +675,68 @@ def test_invalid_coroutine_sink_if_no_loop_with_enqueue():
         ),
     ):
         logger.add(async_writer, enqueue=True, loop=None)
+
+
+@pytest.mark.skipif(sys.version_info < (3, 7), reason="asyncio.run requires Python 3.7+")
+def test_enqueue_coroutine_debug_mode(capsys):
+    async def main():
+        logger.add(async_writer, enqueue=True, format="{message}", catch=False)
+        logger.info("hello")
+        await logger.complete()
+
+    asyncio.run(main(), debug=True)
+
+    out, err = capsys.readouterr()
+    assert out == "hello\n"
+    assert err == ""
+
+
+def test_enqueue_coroutine_closed_loop(capsys):
+    with new_event_loop_context() as loop:
+        logger.add(async_writer, enqueue=True, loop=loop, format="{message}", catch=False)
+
+    logger.info("after-close")
+    logger.remove()
+
+    out, err = capsys.readouterr()
+    assert out == ""
+    assert err == ""
+
+
+@pytest.mark.skipif(sys.version_info < (3, 5, 3), reason="Coroutine can't access running loop")
+def test_enqueue_coroutine_complete_from_another_loop(capsys):
+    with new_event_loop_context() as main_loop, new_event_loop_context() as second_loop:
+        logger.add(async_writer, enqueue=True, loop=main_loop, format="{message}", catch=False)
+
+        async def worker_1():
+            logger.info("A")
+
+        async def worker_2():
+            await logger.complete()
+
+        main_loop.run_until_complete(worker_1())
+        second_loop.run_until_complete(worker_2())
+
+        out, err = capsys.readouterr()
+        assert out == err == ""
+
+        main_loop.run_until_complete(worker_2())
+
+    out, err = capsys.readouterr()
+    assert out == "A\n"
+    assert err == ""
+
+
+@pytest.mark.skipif(sys.version_info < (3, 7), reason="asyncio.run requires Python 3.7+")
+def test_enqueue_coroutine_cancel_on_remove(capsys):
+    async def worker():
+        logger.add(async_writer, enqueue=True, format="{message}", catch=False)
+        logger.info("A")
+        logger.info("B")
+        logger.remove()
+        await logger.complete()
+
+    asyncio.run(worker(), debug=True)
+
+    out, err = capsys.readouterr()
+    assert out == err == ""
