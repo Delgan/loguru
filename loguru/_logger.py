@@ -664,7 +664,9 @@ class Logger:
         appending the date to its basename to prevent file overwriting. This parameter accepts:
 
         - an |int| which specifies the (approximate) maximum file size in bytes before the current
-          log file is closed and a new one is started.
+          log file is closed and a new one is started. This is not a strict byte limit: text
+          encoding and newline translation can affect the resulting file size. Messages are always
+          written in full, so a message larger than the limit is not truncated.
         - a |timedelta| which indicates the frequency of each new rotation.
         - a |time| which specifies the hour when the daily rotation should occur.
         - a |str| for human-friendly parametrization of one of the previously enumerated types.
