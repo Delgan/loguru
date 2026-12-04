@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import multiprocessing
+import platform
 import re
 import sys
 import threading
@@ -366,6 +367,7 @@ def test_exception_in_coroutine_not_caught(capsys, caplog):
     assert str(exc_value) == "Oh no"
 
 
+@pytest.mark.skipif(platform.python_implementation() == "PyPy", reason="Wrong warn, see pypy#5850")
 def test_exception_in_coroutine_during_complete_caught(capsys):
     async def sink(msg):
         await asyncio.sleep(0.1)
@@ -388,6 +390,7 @@ def test_exception_in_coroutine_during_complete_caught(capsys):
     assert lines[-1] == "--- End of logging error ---"
 
 
+@pytest.mark.skipif(platform.python_implementation() == "PyPy", reason="Wrong warn, see pypy#5850")
 def test_exception_in_coroutine_during_complete_not_caught(capsys, caplog):
     async def sink(msg):
         await asyncio.sleep(0.1)

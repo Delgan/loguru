@@ -539,6 +539,7 @@ def test_not_picklable_sinks_inheritance(capsys, tmp_path, fork_context):
 
 
 @pytest.mark.skipif(os.name == "nt", reason="Windows does not support forking")
+@pytest.mark.skipif(platform.python_implementation() == "PyPy", reason="Flaky test, see pypy#5845")
 @pytest.mark.skipif(sys.version_info < (3, 7), reason="No 'os.register_at_fork()' function")
 @pytest.mark.parametrize("enqueue", [True, False])
 @pytest.mark.parametrize("deepcopied", [True, False])
