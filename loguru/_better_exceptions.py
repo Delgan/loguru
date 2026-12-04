@@ -410,7 +410,7 @@ class ExceptionFormatter:
 
         seen.add(id(exc_value))
 
-        if exc_value:
+        if exc_value is not None:
             if exc_value.__cause__ is not None and id(exc_value.__cause__) not in seen:
                 yield from self._format_exception(
                     exc_value.__cause__,
