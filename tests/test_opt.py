@@ -387,6 +387,43 @@ def test_colored_string_used_as_spec(writer, colorize):
 
 
 @pytest.mark.parametrize("colorize", [True, False])
+@pytest.mark.parametrize("conversion", ["s", "r", "a"])
+def test_colors_with_message_conversion_before_message(writer, colorize, conversion):
+    fmt = "<red>{message!%s}</red> <blue>{message} end</blue>" % conversion
+    logger.add(writer, colorize=colorize, format=fmt)
+    logger.opt(colors=True).info("<green>hi</green>")
+    converted = "hi" if conversion == "s" else "'hi'"
+    expected = "<red>%s</red> <blue><green>hi</green> end</blue>\n" % converted
+    assert writer.read() == parse(expected, strip=not colorize)
+
+
+@pytest.mark.parametrize("colorize", [True, False])
+def test_colors_with_message_conversion_in_spec_before_message(writer, colorize):
+    logger.add(writer, colorize=colorize, format="{level.no:{message!s}} <blue>{message}</blue>")
+    logger.opt(colors=True).log(30, "<green>03d</green>")
+    assert writer.read() == parse("030 <blue><green>03d</green></blue>\n", strip=not colorize)
+
+
+@pytest.mark.parametrize("colorize", [True, False])
+def test_colors_with_message_used_as_own_spec(writer, colorize):
+    logger.add(writer, colorize=colorize, format="<red>{message:{message}} end</red>")
+    logger.opt(colors=True).info("<green>>10</green>")
+    expected = "<red><green>>10</green> end</red>\n"
+    if not colorize:
+        expected = "       >10 end\n"
+    assert writer.read() == parse(expected, strip=not colorize)
+
+
+@pytest.mark.parametrize("colorize", [True, False])
+def test_colors_with_message_conversion_and_message_spec(writer, colorize):
+    fmt = "<red>{message!r:{message}}</red> <blue>{message} end</blue>"
+    logger.add(writer, colorize=colorize, format=fmt)
+    logger.opt(colors=True).info("<green>>10</green>")
+    expected = "<red>     '>10'</red> <blue><green>>10</green> end</blue>\n"
+    assert writer.read() == parse(expected, strip=not colorize)
+
+
+@pytest.mark.parametrize("colorize", [True, False])
 def test_colored_string_getitem(writer, colorize):
     logger.add(writer, colorize=colorize, format="<red>{message[0]}</red>")
     logger.opt(colors=True).info("ABC")
