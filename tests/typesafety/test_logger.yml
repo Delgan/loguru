@@ -256,14 +256,18 @@
 
 - case: configure_stream_handler
   main: |
+    from multiprocessing import get_context
     from loguru import logger
     import sys
-    logger.configure(handlers=[{"sink": sys.stderr, "colorize": False}])
+    logger.configure(handlers=[{"sink": sys.stderr, "colorize": False, "enqueue": True, "context": "spawn"}])
+    logger.configure(handlers=[{"sink": sys.stderr, "enqueue": True, "context": get_context("spawn")}])
 
 - case: configure_file_handler
   main: |
+    from multiprocessing import get_context
     from loguru import logger
-    logger.configure(handlers=[{"sink": "file.log", "mode": "w", "closefd": False}])
+    logger.configure(handlers=[{"sink": "file.log", "mode": "w", "closefd": False, "enqueue": True, "context": "spawn"}])
+    logger.configure(handlers=[{"sink": "file.log", "enqueue": True, "context": get_context("spawn")}])
 
 - case: configure_coroutine_handler
   main: |

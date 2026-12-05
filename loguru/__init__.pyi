@@ -142,6 +142,7 @@ class BasicHandlerConfig(TypedDict, total=False):
     backtrace: bool
     diagnose: bool
     enqueue: bool
+    context: Optional[Union[str, BaseContext]]
     catch: bool
 
 class FileHandlerConfig(TypedDict, total=False):
@@ -154,6 +155,7 @@ class FileHandlerConfig(TypedDict, total=False):
     backtrace: bool
     diagnose: bool
     enqueue: bool
+    context: Optional[Union[str, BaseContext]]
     catch: bool
     rotation: Optional[
         Union[
