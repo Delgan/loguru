@@ -110,6 +110,19 @@
       opener=None,
     )
 
+- case: file_sink_rotation_options
+  main: |
+    from datetime import time, timedelta
+    from decimal import Decimal
+    from loguru import logger
+    rotations = ["10 MB", "12:00"]
+    logger.add("test.txt", rotation=10.5)
+    logger.add("test.txt", rotation=Decimal("10.5"))
+    logger.add("test.txt", rotation=rotations)
+    logger.add("test.txt", rotation=("10 MB", time(12, 0), timedelta(hours=1)))
+    logger.add("test.txt", rotation={"10 MB", "12:00"})
+    logger.configure(handlers=[{"sink": "test.txt", "rotation": ("10 MB", "12:00")}])
+
 - case: async_sink_options
   main: |
     import loguru
@@ -307,7 +320,7 @@
     main:2: note: Possible overload variants:
     main:2: note:     def add(self, sink: TextIO | Writable | Callable[[Message], None] | Handler, *, level: str | int = ..., format: str | Callable[[Record], str] = ..., filter: str | Callable[[Record], bool] | dict[str | None, str | int | bool] | None = ..., colorize: bool | None = ..., serialize: bool = ..., backtrace: bool = ..., diagnose: bool = ..., enqueue: bool = ..., context: str | BaseContext | None = ..., catch: bool = ...) -> int
     main:2: note:     def add(self, sink: Callable[[Message], Awaitable[None]], *, level: str | int = ..., format: str | Callable[[Record], str] = ..., filter: str | Callable[[Record], bool] | dict[str | None, str | int | bool] | None = ..., colorize: bool | None = ..., serialize: bool = ..., backtrace: bool = ..., diagnose: bool = ..., enqueue: bool = ..., catch: bool = ..., context: str | BaseContext | None = ..., loop: AbstractEventLoop | None = ...) -> int
-    main:2: note:     def add(self, sink: str | PathLike[str], *, level: str | int = ..., format: str | Callable[[Record], str] = ..., filter: str | Callable[[Record], bool] | dict[str | None, str | int | bool] | None = ..., colorize: bool | None = ..., serialize: bool = ..., backtrace: bool = ..., diagnose: bool = ..., enqueue: bool = ..., context: str | BaseContext | None = ..., catch: bool = ..., rotation: str | int | time | timedelta | Callable[[Message, TextIO], bool] | list[str | int | time | timedelta | Callable[[Message, TextIO], bool]] | None = ..., retention: str | int | timedelta | Callable[[list[str]], None] | None = ..., compression: str | Callable[[str], None] | None = ..., delay: bool = ..., watch: bool = ..., mode: str = ..., buffering: int = ..., encoding: str = ..., errors: str | None = ..., newline: str | None = ..., closefd: bool = ..., opener: Callable[[str, int], int] | None = ...) -> int
+    main:2: note:     def add(self, sink: str | PathLike[str], *, level: str | int = ..., format: str | Callable[[Record], str] = ..., filter: str | Callable[[Record], bool] | dict[str | None, str | int | bool] | None = ..., colorize: bool | None = ..., serialize: bool = ..., backtrace: bool = ..., diagnose: bool = ..., enqueue: bool = ..., context: str | BaseContext | None = ..., catch: bool = ..., rotation: str | float | Decimal | time | timedelta | Callable[[Message, TextIO], bool] | Sequence[str | float | Decimal | time | timedelta | Callable[[Message, TextIO], bool]] | set[str | float | Decimal | time | timedelta | Callable[[Message, TextIO], bool]] | None = ..., retention: str | int | timedelta | Callable[[list[str]], None] | None = ..., compression: str | Callable[[str], None] | None = ..., delay: bool = ..., watch: bool = ..., mode: str = ..., buffering: int = ..., encoding: str = ..., errors: str | None = ..., newline: str | None = ..., closefd: bool = ..., opener: Callable[[str, int], int] | None = ...) -> int
 
 - case: invalid_logged_object_formatting
   skip: sys.version_info < (3, 14)

@@ -1,6 +1,7 @@
 import sys
 from asyncio import AbstractEventLoop
 from datetime import datetime, time, timedelta
+from decimal import Decimal
 from logging import Handler
 from multiprocessing.context import BaseContext
 from types import TracebackType
@@ -17,6 +18,7 @@ from typing import (
     Optional,
     Pattern,
     Sequence,
+    Set,
     TextIO,
     Tuple,
     Type,
@@ -127,6 +129,7 @@ FilterFunction = Callable[[Record], bool]
 FormatFunction = Callable[[Record], str]
 PatcherFunction = Callable[[Record], None]
 RotationFunction = Callable[[Message, TextIO], bool]
+_RotationCondition = Union[str, float, Decimal, time, timedelta, RotationFunction]
 RetentionFunction = Callable[[List[str]], None]
 CompressionFunction = Callable[[str], None]
 
@@ -159,12 +162,9 @@ class FileHandlerConfig(TypedDict, total=False):
     catch: bool
     rotation: Optional[
         Union[
-            str,
-            int,
-            time,
-            timedelta,
-            RotationFunction,
-            list[Union[str, int, time, timedelta, RotationFunction]],
+            _RotationCondition,
+            Sequence[_RotationCondition],
+            Set[_RotationCondition],
         ]
     ]
     retention: Optional[Union[str, int, timedelta, RetentionFunction]]
@@ -254,12 +254,9 @@ class Logger:
         catch: bool = ...,
         rotation: Optional[
             Union[
-                str,
-                int,
-                time,
-                timedelta,
-                RotationFunction,
-                list[Union[str, int, time, timedelta, RotationFunction]],
+                _RotationCondition,
+                Sequence[_RotationCondition],
+                Set[_RotationCondition],
             ]
         ] = ...,
         retention: Optional[Union[str, int, timedelta, RetentionFunction]] = ...,
