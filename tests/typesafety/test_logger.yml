@@ -183,6 +183,18 @@
   out: |
     main:5: note: Revealed type is "loguru.Catcher"
 
+- case: catch_as_async_context_manager
+  main: |
+    from loguru import logger
+    async def main() -> None:
+      catcher = logger.catch()
+      async with catcher as value:
+        reveal_type(value)
+      reveal_type(catcher)
+  out: |
+    main:5: note: Revealed type is "None"
+    main:6: note: Revealed type is "loguru.Catcher"
+
 - case: opt
   main: |
     from loguru import logger

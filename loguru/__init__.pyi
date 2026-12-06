@@ -67,7 +67,16 @@ class _GeneratorContextManager(ContextManager[_T], Generic[_T]):
         traceback: Optional[TracebackType],
     ) -> Optional[bool]: ...
 
-Catcher = NewType("Catcher", _GeneratorContextManager[None])
+class _CatcherContextManager(_GeneratorContextManager[None]):
+    async def __aenter__(self) -> None: ...
+    async def __aexit__(
+        self,
+        type: Optional[Type[BaseException]],
+        value: Optional[BaseException],
+        traceback: Optional[TracebackType],
+    ) -> Optional[bool]: ...
+
+Catcher = NewType("Catcher", _CatcherContextManager)
 Contextualizer = NewType("Contextualizer", _GeneratorContextManager[None])
 AwaitableCompleter = Awaitable[None]
 
