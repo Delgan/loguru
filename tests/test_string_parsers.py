@@ -99,9 +99,14 @@ def test_parse_day(day, expected):
         ("23:04:05", datetime.time(23, 4, 5)),
         ("23:04:05.6", datetime.time(23, 4, 5, 600000)),
         ("12 am", datetime.time(0)),
+        ("12am", datetime.time(0)),
         ("12:04 PM", datetime.time(12, 4)),
+        ("5:30pm", datetime.time(17, 30)),
         ("11:04:05 pm", datetime.time(23, 4, 5)),
+        ("11:04:05pm", datetime.time(23, 4, 5)),
         ("11:04:05.6 PM", datetime.time(23, 4, 5, 600000)),
+        ("11:04:05.6PM", datetime.time(23, 4, 5, 600000)),
+        ("12  am", datetime.time(0)),
     ],
 )
 def test_parse_time(time, expected):
