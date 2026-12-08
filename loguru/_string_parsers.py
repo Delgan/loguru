@@ -290,30 +290,28 @@ def parse_time(time: str) -> datetime.time:
         If input doesn't match any supported format.
     """
     time = time.strip()
-    reg = re.compile(r"^[\d\.\:]+\s*(?:[ap]m)?$", flags=re.I)
+    reg = re.compile(r"^([\d\.\:]+)\s*([ap]m)?$", flags=re.I)
 
-    if not reg.match(time):
+    match = reg.match(time)
+    if not match:
         return None
 
-    normalized_time = re.sub(r"\s*([ap]m)$", r" \1", time, flags=re.I)
+    time_part, meridiem = match.groups()
 
-    formats = [
-        "%H",
-        "%H:%M",
-        "%H:%M:%S",
-        "%H:%M:%S.%f",
-        "%I %p",
-        "%I:%M %p",
-        "%I:%M:%S %p",
-        "%I:%M:%S.%f %p",
-    ]
+    if meridiem:
+        formats = ["%I", "%I:%M", "%I:%M:%S", "%I:%M:%S.%f"]
+    else:
+        formats = ["%H", "%H:%M", "%H:%M:%S", "%H:%M:%S.%f"]
 
     for format_ in formats:
         try:
-            dt = datetime.datetime.strptime(normalized_time, format_)
+            dt = datetime.datetime.strptime(time_part, format_)
         except ValueError:
             pass
         else:
+            if meridiem:
+                hour = dt.hour % 12 + (12 if meridiem.lower() == "pm" else 0)
+                return dt.time().replace(hour=hour)
             return dt.time()
 
     raise ValueError("Unrecognized format while parsing time: '%s'" % time)
