@@ -2145,10 +2145,11 @@ class Logger:
         process = current_process()
         elapsed = current_datetime - start_time
 
-        if exception:
-            if isinstance(exception, BaseException):
-                type_, value, traceback = (type(exception), exception, exception.__traceback__)
-            elif isinstance(exception, tuple):
+        if isinstance(exception, BaseException):
+            type_, value, traceback = (type(exception), exception, exception.__traceback__)
+            exception = RecordException(type_, value, traceback)
+        elif exception:
+            if isinstance(exception, tuple):
                 type_, value, traceback = exception
             else:
                 type_, value, traceback = sys.exc_info()
