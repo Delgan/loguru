@@ -8,6 +8,7 @@ from threading import Thread
 
 from ._colorizer import Colorizer
 from ._locks_machinery import create_handler_lock
+from ._record_queue import RecordQueue
 
 
 def prepare_colored_format(format_, ansi_level):
@@ -89,12 +90,13 @@ class Handler:
                 self._decolorized_format = self._formatter.strip()
 
         if self._enqueue:
+            self._queue = RecordQueue(
+                self._multiprocessing_context, self._error_interceptor, self._id
+            )
             if self._multiprocessing_context is None:
-                self._queue = multiprocessing.SimpleQueue()
                 self._confirmation_event = multiprocessing.Event()
                 self._confirmation_lock = multiprocessing.Lock()
             else:
-                self._queue = self._multiprocessing_context.SimpleQueue()
                 self._confirmation_event = self._multiprocessing_context.Event()
                 self._confirmation_lock = self._multiprocessing_context.Lock()
             self._queue_lock = create_handler_lock()
@@ -214,11 +216,12 @@ class Handler:
             self._stopped = True
             if self._enqueue:
                 if self._owner_process_pid != os.getpid():
+                    self._queue.stop()
                     return
-                self._queue.put(None)
+                self._queue.put_final(None)
                 self._thread.join()
-                if hasattr(self._queue, "close"):
-                    self._queue.close()
+                self._queue.stop()
+                self._queue.close()
 
             try:
                 self._sink.stop()
@@ -232,7 +235,10 @@ class Handler:
             return
 
         with self._confirmation_lock:
-            self._queue.put(True)
+            if self._queue.is_closed():
+                return
+            with self._protected_lock():
+                self._queue.put(True)
             self._confirmation_event.wait()
             self._confirmation_event.clear()
 
