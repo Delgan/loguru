@@ -80,7 +80,7 @@ class SyntaxHighlighter:
             if type_ in self._string_middles:
                 # When an f-string contains "{{" or "}}", they appear as "{" or "}" in the "string"
                 # attribute of the token. However, they do not count in the column position. The
-                # braces of named Unicode escapes (e.g. "\N{BULLET}") are not concerned.
+                # braces of named Unicode escapes (e.g. "\N{BULLET}") must not be counted.
                 named_escapes = re.findall(r"\\N\{[^{}]*\}", string)
                 end_column += string.count("{") + string.count("}") - 2 * len(named_escapes)
 
