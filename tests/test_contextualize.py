@@ -1,4 +1,5 @@
 import asyncio
+import inspect
 import sys
 import threading
 from unittest.mock import MagicMock
@@ -28,6 +29,44 @@ def test_contextualize_as_decorator(writer):
     task()
 
     assert writer.read() == "Contextualized 123 bar\n"
+
+
+def test_contextualize_as_decorator_async(writer):
+    logger.add(writer, format="{message} {extra}")
+
+    @logger.contextualize(foo=123)
+    async def task(i):
+        await asyncio.sleep(0)
+        logger.info("Task {}", i)
+
+    async def main():
+        await asyncio.gather(task(1), task(2))
+
+    asyncio.run(main())
+    logger.info("Done")
+
+    assert sorted(writer.read().splitlines()) == [
+        "Done {}",
+        "Task 1 {'foo': 123}",
+        "Task 2 {'foo': 123}",
+    ]
+
+
+def test_contextualize_as_decorator_generator(writer):
+    logger.add(writer, format="{message} {extra}")
+
+    @logger.contextualize(foo=123)
+    def generator(x, y):
+        logger.info("Start")
+        yield x
+        yield y
+        logger.info("End")
+
+    assert inspect.isgeneratorfunction(generator)
+    assert list(generator(1, 2)) == [1, 2]
+    logger.info("Done")
+
+    assert writer.read() == "Start {'foo': 123}\nEnd {'foo': 123}\nDone {}\n"
 
 
 def test_contextualize_in_function(writer):
@@ -196,6 +235,24 @@ def test_nested_contextualize(writer):
             logger.info("C")
 
     assert writer.read() == "B b\nA a\nC c\n"
+
+
+def test_contextualize_same_object_nested(writer):
+    logger.add(writer, format="{message} {extra}")
+    contextualizer = logger.contextualize(foobar=123)
+
+    with contextualizer:
+        with pytest.raises(RuntimeError):
+            with contextualizer:
+                pass
+        logger.info("A")
+
+    logger.info("B")
+
+    with contextualizer:
+        logger.info("C")
+
+    assert writer.read() == "A {'foobar': 123}\nB {}\nC {'foobar': 123}\n"
 
 
 def test_context_reset_despite_error(writer):
