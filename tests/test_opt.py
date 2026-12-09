@@ -106,6 +106,36 @@ def test_exception_class(writer):
     assert lines[-1] == "ZeroDivisionError: division by zero"
 
 
+def test_exception_falsy_instance(writer):
+    class FalsyError(Exception):
+        def __bool__(self):
+            return False
+
+    logger.add(writer, format="{message}", diagnose=False, backtrace=False)
+
+    try:
+        raise FalsyError("boom")
+    except FalsyError as exc:
+        logger.opt(exception=exc).error("failed")
+
+    lines = writer.read().strip().splitlines()
+
+    assert lines[0] == "failed"
+    assert lines[-1].endswith("FalsyError: boom")
+
+
+@pytest.mark.parametrize("exception", [False, None, ()])
+def test_exception_disabled(writer, exception):
+    logger.add(writer, format="{message}")
+
+    try:
+        1 / 0  # noqa: B018
+    except Exception:
+        logger.opt(exception=exception).error("no exc")
+
+    assert writer.read() == "no exc\n"
+
+
 def test_exception_log_function(writer):
     logger.add(writer, format="{level.no} {message}")
 
