@@ -4,6 +4,8 @@ import multiprocessing
 import os
 import threading
 from contextlib import contextmanager
+from multiprocessing.reduction import ForkingPickler
+from queue import Queue
 from threading import Thread
 
 from ._colorizer import Colorizer
@@ -75,6 +77,7 @@ class Handler:
         self._confirmation_event = None
         self._confirmation_lock = None
         self._owner_process_pid = None
+        self._reader = None
         self._thread = None
 
         if self._is_formatter_dynamic:
@@ -90,20 +93,28 @@ class Handler:
                 self._decolorized_format = self._formatter.strip()
 
         if self._enqueue:
-            self._queue = RecordQueue(
-                self._multiprocessing_context, self._error_interceptor, self._id
-            )
-            if self._multiprocessing_context is None:
-                self._confirmation_event = multiprocessing.Event()
-                self._confirmation_lock = multiprocessing.Lock()
-            else:
-                self._confirmation_event = self._multiprocessing_context.Event()
-                self._confirmation_lock = self._multiprocessing_context.Lock()
+            context = self._multiprocessing_context or multiprocessing
+            self._queue = RecordQueue(context)
+            self._confirmation_event = context.Event()
+            self._confirmation_lock = context.Lock()
             self._queue_lock = create_handler_lock()
             self._owner_process_pid = os.getpid()
-            self._thread = Thread(
-                target=self._queued_writer, daemon=True, name="loguru-writer-%d" % self._id
+            # Keep reading the shared pipe while the writer deserializes records
+            # or waits on a slow sink. Only the owner uses this local buffer.
+            pending = Queue()
+            self._reader = Thread(
+                target=self._queued_reader,
+                args=(pending,),
+                daemon=True,
+                name="loguru-reader-%d" % self._id,
             )
+            self._thread = Thread(
+                target=self._queued_writer,
+                args=(pending,),
+                daemon=True,
+                name="loguru-writer-%d" % self._id,
+            )
+            self._reader.start()
             self._thread.start()
 
     def __repr__(self):
@@ -216,11 +227,10 @@ class Handler:
             self._stopped = True
             if self._enqueue:
                 if self._owner_process_pid != os.getpid():
-                    self._queue.stop()
                     return
-                self._queue.put_final(None)
+                self._queue.finish()
+                self._reader.join()
                 self._thread.join()
-                self._queue.stop()
                 self._queue.close()
 
             try:
@@ -235,10 +245,9 @@ class Handler:
             return
 
         with self._confirmation_lock:
-            if self._queue.is_closed():
-                return
             with self._protected_lock():
-                self._queue.put(True)
+                if not self._queue.put(True):
+                    return
             self._confirmation_event.wait()
             self._confirmation_event.clear()
 
@@ -316,24 +325,28 @@ class Handler:
 
         return json.dumps(serializable, default=str, ensure_ascii=False) + "\n"
 
-    def _queued_writer(self):
-        message = None
-        queue = self._queue
+    def _queued_reader(self, pending):
+        while True:
+            payload = self._queue.receive()
+            pending.put(payload)
+            if not payload:
+                break
 
+    def _queued_writer(self, pending):
         # We need to use a lock to protect sink during fork.
         # Particularly, writing to stderr may lead to deadlock in child process.
         lock = self._queue_lock
 
         while True:
+            payload = pending.get()
+            if not payload:
+                break
             try:
-                message = queue.get()
+                message = ForkingPickler.loads(payload)
             except Exception:
                 with lock:
                     self._error_interceptor.print(None)
                 continue
-
-            if message is None:
-                break
 
             if message is True:
                 self._confirmation_event.set()
@@ -352,6 +365,7 @@ class Handler:
         state["_memoize_dynamic_format"] = None
         if self._enqueue:
             state["_sink"] = None
+            state["_reader"] = None
             state["_thread"] = None
             state["_queue_lock"] = None
         return state

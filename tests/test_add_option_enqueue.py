@@ -234,20 +234,23 @@ def test_not_caught_exception_queue_get_then_complete(writer, capsys):
 def test_enqueue_does_not_block_when_sink_is_busy():
     sink_started = threading.Event()
     release_sink = threading.Event()
+    received = []
 
     def slow_sink(message):
         sink_started.set()
         release_sink.wait(timeout=10)
+        received.append(message.strip())
 
     logger.add(slow_sink, enqueue=True, catch=False, format="{message}")
     logger.info("First")
     assert sink_started.wait(timeout=1)
 
     producer_finished = threading.Event()
+    messages = ["{}:{}".format(i, "x" * 1000) for i in range(200)]
 
     def produce():
-        for _ in range(200):
-            logger.info("x" * 1000)
+        for message in messages:
+            logger.info(message)
         producer_finished.set()
 
     producer = threading.Thread(target=produce)
@@ -259,6 +262,9 @@ def test_enqueue_does_not_block_when_sink_is_busy():
     finally:
         release_sink.set()
         producer.join(timeout=5)
+
+    logger.complete()
+    assert received == ["First", *messages]
 
 
 def test_wait_for_all_messages_enqueued(capsys):
