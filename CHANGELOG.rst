@@ -1,6 +1,7 @@
 `Unreleased`_
 =============
 
+- Fix logging calls possibly blocking when ``enqueue=True`` if the sink is slow to process messages, for example while compressing a rotated file (`#837 <https://github.com/Delgan/loguru/issues/837>`_).
 - Make file rotation more resilient to transient filesystem errors, such as on NFS (`#1547 <https://github.com/Delgan/loguru/pull/1547>`_).
 - Fix incomplete tracebacks when logging a ``BaseExceptionGroup`` containing non-``Exception`` errors (`#1542 <https://github.com/Delgan/loguru/issues/1542>`_, thanks `@Rajatendu1 <https://github.com/Rajatendu1>`_).
 - Fix ``rotation`` strings such as ``"5 PM"`` or ``"12 am"`` being rejected with an "Invalid unit" error instead of being parsed as a time of day (`#1556 <https://github.com/Delgan/loguru/pull/1556>`_, thanks `@Branson404 <https://github.com/Branson404>`_).

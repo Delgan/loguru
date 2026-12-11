@@ -70,6 +70,13 @@ def subworker_complete_inheritance():
         loop.run_until_complete(work())
 
 
+def subworker_complete_after_remove(logger_, ready, removed):
+    ready.set()
+    if not removed.wait(timeout=10):
+        raise RuntimeError("The parent did not remove the handler")
+    logger_.complete()
+
+
 def subworker_barrier(logger_, barrier):
     logger_.info("Child")
     barrier.wait()
@@ -367,6 +374,29 @@ def test_remove_in_main_process_inheritance(fork_context):
     assert process.exitcode == 0
 
     assert writer.read() == "Child\nMain\n"
+
+
+def test_complete_after_handler_removed_in_parent(spawn_context):
+    writer = Writer()
+    ready = spawn_context.Event()
+    removed = spawn_context.Event()
+    handler_id = logger.add(writer, context=spawn_context, format="{message}", enqueue=True)
+    process = spawn_context.Process(
+        target=subworker_complete_after_remove, args=(logger, ready, removed)
+    )
+    process.start()
+    try:
+        assert ready.wait(timeout=10)
+        logger.info("Before removal")
+        logger.remove(handler_id)
+        removed.set()
+        process.join(timeout=10)
+        assert process.exitcode == 0
+        assert writer.read() == "Before removal\n"
+    finally:
+        if process.is_alive():
+            process.terminate()
+        process.join(timeout=10)
 
 
 def test_await_complete_spawn(capsys, spawn_context):
