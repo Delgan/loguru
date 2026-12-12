@@ -5,6 +5,7 @@
 - Fix incomplete tracebacks when logging a ``BaseExceptionGroup`` containing non-``Exception`` errors (`#1542 <https://github.com/Delgan/loguru/issues/1542>`_, thanks `@Rajatendu1 <https://github.com/Rajatendu1>`_).
 - Fix ``rotation`` strings such as ``"5 PM"`` or ``"12 am"`` being rejected with an "Invalid unit" error instead of being parsed as a time of day (`#1556 <https://github.com/Delgan/loguru/pull/1556>`_, thanks `@Branson404 <https://github.com/Branson404>`_).
 - Fix unsupported key/attribute access on unnumbered fields, such as ``"{.real}"`` or ``"{[0]}"``, when ``logger.opt(colors=True)`` (`#1560 <https://github.com/Delgan/loguru/pull/1560>`_, thanks `@Branson404 <https://github.com/Branson404>`_).
+- Fix colorized tracebacks duplicating characters of f-string source lines containing named Unicode escapes, such as ``"\N{DEGREE SIGN}"``, on Python 3.12+ (`#1577 <https://github.com/Delgan/loguru/pull/1577>`_, thanks `@tomaionescu <https://github.com/tomaionescu>`_).
 
 `0.8.0`_ (2026-11-11)
 =====================

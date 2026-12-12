@@ -14,7 +14,7 @@ def hello():
 def world():
     name = "world"
     t = 1
-    t"{name} -> { t }" and {} or t'{{ {t / 0} }}'
+    t"{name} -> { t }" and {} or t'{{ {t / 0} \N{BULLET} }}'
 
 
 with logger.catch():
