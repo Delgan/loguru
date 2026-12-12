@@ -1,4 +1,5 @@
 import datetime
+import locale
 
 import pytest
 
@@ -111,6 +112,57 @@ def test_parse_day(day, expected):
 )
 def test_parse_time(time, expected):
     assert _string_parsers.parse_time(time) == expected
+
+
+@pytest.mark.parametrize(
+    "time",
+    [
+        "0 am",
+        "0 pm",
+        "13 am",
+        "13 pm",
+        "24:00",
+        "12:60 am",
+    ],
+)
+def test_parse_time_invalid(time):
+    with pytest.raises(ValueError, match="Unrecognized format while parsing time"):
+        _string_parsers.parse_time(time)
+
+
+def test_parse_time_non_english_locale():
+    old_locale = locale.setlocale(locale.LC_TIME)
+    candidates = (
+        "fr_FR.UTF-8",
+        "fr_FR",
+        "de_DE.UTF-8",
+        "de_DE",
+        "es_ES.UTF-8",
+        "es_ES",
+        "ja_JP.UTF-8",
+        "French_France",
+        "German_Germany",
+    )
+    selected = None
+    try:
+        for candidate in candidates:
+            try:
+                locale.setlocale(locale.LC_TIME, candidate)
+            except locale.Error:
+                continue
+            if datetime.datetime(2000, 1, 1, 13).strftime("%p").lower() != "pm":
+                selected = candidate
+                break
+
+        if selected is None:
+            pytest.skip("No non-English LC_TIME locale available on this system")
+
+        assert _string_parsers.parse_time("12 am") == datetime.time(0)
+        assert _string_parsers.parse_time("12:04 PM") == datetime.time(12, 4)
+        assert _string_parsers.parse_time("5:30pm") == datetime.time(17, 30)
+        assert _string_parsers.parse_time("11:04:05.6 PM") == datetime.time(23, 4, 5, 600000)
+    finally:
+        locale.setlocale(locale.LC_TIME, old_locale)
 
 
 @pytest.mark.parametrize(
