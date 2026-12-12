@@ -497,12 +497,6 @@ class Colorizer:
             parser.feed(literal_text, raw=recursive)
 
             if field_name is not None:
-                if field_name == "message":
-                    if recursive:
-                        messages_color_tokens.append(None)
-                    else:
-                        color_tokens = parser.current_color_tokens()
-                        messages_color_tokens.append(color_tokens)
                 field = "{%s" % field_name
                 if conversion:
                     field += "!%s" % conversion
@@ -515,5 +509,12 @@ class Colorizer:
                     format_spec, recursion_depth=recursion_depth - 1, recursive=True
                 )
                 messages_color_tokens.extend(color_tokens)
+
+                if field_name == "message" and not conversion:
+                    if recursive:
+                        messages_color_tokens.append(None)
+                    else:
+                        color_tokens = parser.current_color_tokens()
+                        messages_color_tokens.append(color_tokens)
 
         return parser.done(), messages_color_tokens
