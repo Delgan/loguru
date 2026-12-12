@@ -1555,7 +1555,5 @@ def test_out_of_range_rotation_duration(rotation):
     ],
 )
 def test_none_in_rotation_collection_rejected(tmp_path, rotation):
-    with pytest.raises(
-        TypeError, match=r"^Cannot infer rotation for objects of type: 'NoneType'$"
-    ):
+    with pytest.raises(TypeError, match=r"^Cannot infer rotation for objects of type: 'NoneType'$"):
         logger.add(tmp_path / "test.log", rotation=rotation)
