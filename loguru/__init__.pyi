@@ -407,3 +407,4 @@ class Logger:
     def stop(self, *args: Any, **kwargs: Any) -> None: ...
 
 logger: Logger
+__version__: str
