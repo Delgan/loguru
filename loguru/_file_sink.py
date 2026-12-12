@@ -378,16 +378,20 @@ class FileSink:
     def _make_rotation_function(rotation):
         if rotation is None:
             return None
+        return FileSink._make_rotation_condition(rotation)
+
+    @staticmethod
+    def _make_rotation_condition(rotation):
         if isinstance(rotation, (list, tuple, set)):
             if len(rotation) == 0:
                 raise ValueError("Must provide at least one rotation condition")
             return Rotation.RotationGroup(
-                [FileSink._make_rotation_function(rot) for rot in rotation]
+                [FileSink._make_rotation_condition(rot) for rot in rotation]
             )
         if isinstance(rotation, str):
             size = string_parsers.parse_size(rotation)
             if size is not None:
-                return FileSink._make_rotation_function(size)
+                return FileSink._make_rotation_condition(size)
             frequency = string_parsers.parse_frequency(rotation)
             if frequency is not None:
                 return Rotation.RotationTime(frequency)
@@ -395,14 +399,14 @@ class FileSink:
             if daytime is not None:
                 day, time = daytime
                 if day is None:
-                    return FileSink._make_rotation_function(time)
+                    return FileSink._make_rotation_condition(time)
                 if time is None:
                     time = datetime.time(0, 0, 0)
                 step_forward = partial(Rotation.forward_weekday, weekday=day)
                 return Rotation.RotationTime(step_forward, time, day)
             interval = string_parsers.parse_duration(rotation)
             if interval is not None:
-                return FileSink._make_rotation_function(interval)
+                return FileSink._make_rotation_condition(interval)
             raise ValueError("Cannot parse rotation from: '%s'" % rotation)
         if isinstance(rotation, bool):
             raise TypeError(
