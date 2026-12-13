@@ -92,6 +92,12 @@ def test_chunk(fileobj, chunk):
     assert result == dict(a="ABC")
 
 
+def test_zero_chunk_rejected_without_consuming_file(fileobj):
+    with pytest.raises(ValueError, match="chunk must not be zero"):
+        list(logger.parse(fileobj, r"(?P<a>[ABC]+)", chunk=0))
+    assert fileobj.tell() == 0
+
+
 def test_positive_lookbehind_pattern():
     text = "ab" * 100
     pattern = r"(?<=a)(?P<b>b)"
