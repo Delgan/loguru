@@ -1965,8 +1965,9 @@ class Logger:
             keys of parsed log dict and the function that should be used to convert the associated
             value.
         chunk : |int|, optional
-            The number of bytes read while iterating through the logs, this avoids having to load
-            the whole file in memory.
+            The amount read in each iteration, in characters for a text stream or bytes for a
+            binary stream. Use a positive size to read in chunks, or ``-1`` to read all at once.
+            A zero size raises :exc:`ValueError`.
 
         Yields
         ------
@@ -2032,6 +2033,9 @@ class Logger:
                 "Invalid pattern, it should be a string or a compiled regex, not: '%s'"
                 % type(pattern).__name__
             ) from None
+
+        if isinstance(chunk, int) and chunk == 0:
+            raise ValueError("chunk must not be zero")
 
         with opener() as fileobj:
             matches = Logger._find_iter(fileobj, regex, chunk)
