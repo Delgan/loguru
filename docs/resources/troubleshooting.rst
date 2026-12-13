@@ -216,7 +216,46 @@ However, when using a custom function to define the format of logs, the user get
 
     logger.add(sys.stderr, format=custom_formatter)
 
-If the field is missing, the formatted error will not appear in the log message. Always ensure the ``"{exception}"`` placeholder is present in your log format if you want exception details to appear in your logs.
+If the field is missing, Loguru does not append the formatted traceback. Include
+``"{exception}"`` to keep the full exception in a callable format.
+
+
+How can I show an exception message without a traceback in just one sink?
+-------------------------------------------------------------------------
+
+Use a callable format for the compact sink and a string format for the sink
+that keeps the traceback. Setting ``backtrace=False`` does not hide the
+traceback; it only stops Loguru from extending it above the catching point.
+The two sinks can therefore show different detail for the same log call::
+
+    import sys
+
+    from loguru import logger
+
+
+    def status_format(record):
+        exception = record["exception"]
+        if exception is None:
+            return "{level}: {message}\n"
+
+        record["extra"]["status_exception"] = "{}: {}".format(
+            exception.type.__name__, exception.value
+        )
+        return "{level}: {message} ({extra[status_exception]})\n"
+
+
+    logger.remove()
+    logger.add(sys.stderr, format=status_format)
+    logger.add("app.log", format="{level}: {message}", diagnose=False)
+
+    try:
+        int("not a number")
+    except ValueError:
+        logger.exception("Could not parse the input")
+
+The console shows the exception type and message. The file still receives the
+traceback. Keeping the exception text in a replacement field also lets it
+contain literal braces without changing the format string.
 
 
 How can I use different loggers in different modules of my application?
