@@ -500,9 +500,6 @@ class ExceptionFormatter:
 
             exception_only[error_message_index] = error_message + "\n"
 
-        if is_first:
-            yield self._prefix
-
         has_introduction = bool(frames)
 
         if has_introduction:
@@ -588,4 +585,5 @@ class ExceptionFormatter:
         return result
 
     def format_exception(self, type_, value, tb, *, from_decorator=False):
+        yield self._prefix
         yield from self._format_exception(value, tb, is_first=True, from_decorator=from_decorator)

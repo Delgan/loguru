@@ -125,6 +125,37 @@ def test_exception_formatting(tmp_path):
     assert result.count(error) == 1
 
 
+@pytest.mark.parametrize("diagnose", [False, True])
+@pytest.mark.parametrize("explicit_cause", [True, False])
+def test_chained_exception_formatting(tmp_path, diagnose, explicit_cause):
+    file = tmp_path / "test.log"
+    logger.add(FileHandler(str(file)), format="{message}", diagnose=diagnose)
+
+    try:
+        try:
+            1 / 0  # noqa: B018
+        except ZeroDivisionError as err:
+            if explicit_cause:
+                raise ValueError("Outer error") from err
+            raise ValueError("Outer error")  # noqa: B904
+    except ValueError:
+        logger.exception("Error")
+
+    result = file.read_text()
+    lines = result.strip().splitlines()
+
+    assert lines[0] == "Error"
+    assert lines[1] == "Traceback (most recent call last):"
+    assert lines[-1] == "ValueError: Outer error"
+    separator = (
+        "The above exception was the direct cause of the following exception:"
+        if explicit_cause
+        else "During handling of the above exception, another exception occurred:"
+    )
+    expected_gap = "\n\n\n" if diagnose else "\n\n"
+    assert separator + expected_gap + "Traceback (most recent call last):" in result
+
+
 @pytest.mark.parametrize("dynamic_format", [False, True])
 def test_standard_formatter(capsys, dynamic_format):
     def format_(x):
