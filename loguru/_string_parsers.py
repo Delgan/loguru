@@ -177,12 +177,20 @@ def parse_duration(duration: str) -> Optional[datetime.timedelta]:
         ("us|microseconds?", 0.000001),
     ]
 
-    if not re.fullmatch(reg + "+", duration, flags=re.I):
+    matches = []
+    pos = 0
+    for match in re.finditer(reg, duration, flags=re.I):
+        if match.start() != pos:
+            return None
+        matches.append(match.groups())
+        pos = match.end()
+
+    if not matches or pos != len(duration):
         return None
 
     seconds = 0
 
-    for value, unit in re.findall(reg, duration, flags=re.I):
+    for value, unit in matches:
         try:
             value = float(value)
         except ValueError as e:
