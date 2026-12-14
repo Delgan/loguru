@@ -292,3 +292,29 @@ def test_logging_not_unpicklable_exception(exception_value):
     assert type_ is ValueError
     assert value is None
     assert traceback_ is None
+
+
+def test_logging_not_picklable_exception_type():
+    class LocalError(Exception):
+        pass
+
+    dynamic_error = type("DynamicError", (Exception,), {})
+
+    for exc_cls in (LocalError, dynamic_error):
+        messages = []
+
+        logger.add(messages.append, enqueue=True, catch=False, format="{message}")
+
+        try:
+            raise exc_cls("Boom")
+        except Exception:
+            logger.exception("Oups")
+
+        logger.remove()
+
+        assert len(messages) == 1
+        assert "%s: Boom" % exc_cls.__name__ in messages[0]
+        type_, value, traceback_ = messages[0].record["exception"]
+        assert type_ is None
+        assert value is None
+        assert traceback_ is None
