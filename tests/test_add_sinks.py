@@ -63,6 +63,17 @@ def test_file_path_sink(rep, path_type, tmp_path):
     assert file.read_text() == expected * rep
 
 
+def test_file_path_unknown_field(tmp_path):
+    with pytest.raises(KeyError, match=r"Unknown field 'demo' in file path.*literal braces"):
+        logger.add(tmp_path / "{demo}" / "test.log")
+
+
+def test_file_path_literal_braces(tmp_path, freeze_time):
+    with freeze_time("2020-01-01"):
+        log(tmp_path / "{{demo}}" / "test_{time:YYYY}.log")
+    assert (tmp_path / "{demo}" / "test_2020.log").read_text() == expected
+
+
 @repetitions
 def test_file_opened_sink(rep, tmp_path):
     file = tmp_path / "test.log"
