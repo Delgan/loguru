@@ -410,7 +410,7 @@ class FileSink:
                 "not a bool"
             )
         if isinstance(rotation, (numbers.Real, decimal.Decimal)):
-            if not rotation >= 0:
+            if (isinstance(rotation, decimal.Decimal) and rotation.is_nan()) or not rotation >= 0:
                 raise ValueError("Invalid rotation size (expected >= 0): '%s'" % rotation)
             return partial(Rotation.rotation_size, size_limit=rotation)
         if isinstance(rotation, datetime.time):

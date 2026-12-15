@@ -1478,7 +1478,16 @@ def test_unparsable_rotation(rotation):
 
 
 @pytest.mark.parametrize(
-    "rotation", ["-1 MB", -0.5, "-1e400 B", float("nan"), decimal.Decimal("-1")]
+    "rotation",
+    [
+        "-1 MB",
+        -0.5,
+        "-1e400 B",
+        float("nan"),
+        decimal.Decimal("-1"),
+        decimal.Decimal("NaN"),
+        decimal.Decimal("sNaN"),
+    ],
 )
 def test_invalid_size_rotation(rotation):
     with pytest.raises(ValueError, match=r"^Invalid rotation size"):
