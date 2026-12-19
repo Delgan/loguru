@@ -1,26 +1,21 @@
 import re
-from contextlib import contextmanager
 from string import Formatter
 
 
-@contextmanager
-def try_formatting(*exceptions):
-    try:
-        yield
-    except exceptions as e:
-        raise ValueError(
-            "The logging message could not be formatted with the provided arguments.\n"
-            "Common causes include:\n"
-            "  - The message contains unmatched or malformed curly braces.\n"
-            "  - Positional or keyword arguments are missing for the placeholders.\n"
-            "  - The message is not a string.\n"
-            "  - f-strings were used causing double interpolation.\n"
-            "  - Contextual values were passed via kwargs but not meant for formatting.\n"
-            "To avoid this, consider:\n"
-            "  - Escaping non-formatting braces by doubling them.\n"
-            "  - Avoiding f-string in the logged message.\n"
-            "  - Using `logger.bind()` for structured context instead of kwargs.\n"
-        ) from e
+def raise_formatting_error(e):
+    raise ValueError(
+        "The logging message could not be formatted with the provided arguments.\n"
+        "Common causes include:\n"
+        "  - The message contains unmatched or malformed curly braces.\n"
+        "  - Positional or keyword arguments are missing for the placeholders.\n"
+        "  - The message is not a string.\n"
+        "  - f-strings were used causing double interpolation.\n"
+        "  - Contextual values were passed via kwargs but not meant for formatting.\n"
+        "To avoid this, consider:\n"
+        "  - Escaping non-formatting braces by doubling them.\n"
+        "  - Avoiding f-string in the logged message.\n"
+        "  - Using `logger.bind()` for structured context instead of kwargs.\n"
+    ) from e
 
 
 class Style:
@@ -187,7 +182,8 @@ class AnsiParser:
         }
     )
 
-    _regex_tag = re.compile(r"(\\*)(</?(?:[fb]g\s)?[^<>\s]*>)")
+    # The negative lookbehind prevents quadratic re-scan of the whole input.
+    _regex_tag = re.compile(r"(?<!\\)(\\*)(</?(?:[fb]g\s)?[^<>\s]*>)")
 
     def __init__(self):
         self._tokens = []
@@ -424,33 +420,44 @@ class Colorizer:
         formatter = Formatter()
         parser = AnsiParser()
 
-        with try_formatting(TypeError, ValueError):
+        try:
             parsing_output = list(formatter.parse(string))
+        except (TypeError, ValueError) as e:
+            raise_formatting_error(e)
 
         for literal_text, field_name, format_spec, conversion in parsing_output:
             parser.feed(literal_text, raw=recursive)
 
             if field_name is not None:
-                if field_name == "":
+                # This is (almost) equivalent to `formatter_field_name_split()` (which is private).
+                field_first = field_name
+                if "." in field_first:
+                    field_first = field_first.partition(".")[0]
+                if "[" in field_first:
+                    field_first = field_first.partition("[")[0]
+
+                if field_first == "":
                     if auto_arg_index is False:
                         raise ValueError(
                             "cannot switch from manual field "
                             "specification to automatic field "
                             "numbering"
                         )
-                    field_name = str(auto_arg_index)
+                    field_name = str(auto_arg_index) + field_name
                     auto_arg_index += 1
-                elif field_name.isdigit():
+                elif field_first.isdecimal():
                     if auto_arg_index:
                         raise ValueError(
-                            "cannot switch from manual field "
-                            "specification to automatic field "
-                            "numbering"
+                            "cannot switch from automatic field "
+                            "numbering to manual field "
+                            "specification"
                         )
                     auto_arg_index = False
 
-                with try_formatting(KeyError, IndexError, AttributeError):
+                try:
                     obj, _ = formatter.get_field(field_name, args, kwargs)
+                except (KeyError, IndexError, AttributeError) as e:
+                    raise_formatting_error(e)
 
                 obj = formatter.convert_field(obj, conversion)
 

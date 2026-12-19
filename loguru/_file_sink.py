@@ -27,6 +27,38 @@ def generate_rename_path(root, ext, creation_time):
     return renamed_path
 
 
+def rename_file(path_in, path_out):
+    try:
+        os.rename(path_in, path_out)
+    except OSError as error:
+        raise OSError(
+            "Could not rename log file {!r} to {!r}.\n"
+            "Another handler or process may be using the same file and caused a "
+            "conflict.\n"
+            "Make sure no two active handlers were added with the same filename pattern (the "
+            "'{{time}}' field is not an effective differentiator): rotation, retention and "
+            "compression procedures may otherwise rename or delete each other's files.\n"
+            "A common cause is logger configuration being inadvertently repeated in spawned child "
+            "processes or Gunicorn workers.\n".format(path_in, path_out)
+        ) from error
+
+
+def remove_file(path):
+    try:
+        os.remove(path)
+    except OSError as error:
+        raise OSError(
+            "Could not delete log file {!r}.\n"
+            "Another handler or process may be using the same file and caused a "
+            "conflict.\n"
+            "Make sure no two active handlers were added with the same filename pattern (the "
+            "'{{time}}' field is not an effective differentiator): rotation, retention and "
+            "compression procedures may otherwise rename or delete each other's files.\n"
+            "A common cause is logger configuration being inadvertently repeated in spawned child "
+            "processes or Gunicorn workers.\n".format(path)
+        ) from error
+
+
 class FileDateFormatter:
     def __init__(self, datetime=None):
         self.datetime = datetime or aware_now()
@@ -62,9 +94,9 @@ class Compression:
             creation_time = get_ctime(path_out)
             root, ext_before = os.path.splitext(path_in)
             renamed_path = generate_rename_path(root, ext_before + ext, creation_time)
-            os.rename(path_out, renamed_path)
+            rename_file(path_out, renamed_path)
         compress_function(path_in, path_out)
-        os.remove(path_in)
+        remove_file(path_in)
 
 
 class Retention:
@@ -74,14 +106,14 @@ class Retention:
             return (-os.stat(log).st_mtime, log)
 
         for log in sorted(logs, key=key_log)[number:]:
-            os.remove(log)
+            remove_file(log)
 
     @staticmethod
     def retention_age(logs, seconds):
         t = datetime.datetime.now().timestamp()
         for log in logs:
             if os.stat(log).st_mtime <= t - seconds:
-                os.remove(log)
+                remove_file(log)
 
 
 class Rotation:
@@ -162,7 +194,12 @@ class Rotation:
             self._rotations = rotations
 
         def __call__(self, message, file) -> bool:
-            return any(rotation(message, file) for rotation in self._rotations)
+            # Don't early exit: all conditions must be evaluated as they have desired side-effects.
+            should_rotate = False
+            for rotation in self._rotations:
+                if rotation(message, file):
+                    should_rotate = True
+            return should_rotate
 
 
 class FileSink:
@@ -192,6 +229,7 @@ class FileSink:
 
         self._file = None
         self._file_path = None
+        self._pending_rotation = None
 
         self._watch = watch
         self._file_dev = -1
@@ -203,6 +241,11 @@ class FileSink:
             self._create_file(path)
 
     def write(self, message):
+        if self._pending_rotation is not None:
+            self._terminate_file(is_rotating=True)
+            self._file.write(message)
+            return
+
         if self._file is None:
             path = self._create_path()
             self._create_dirs(path)
@@ -237,6 +280,10 @@ class FileSink:
         self._file = open(path, **self._kwargs)
         self._file_path = path
 
+        if self._rotation_function is not None:
+            # Prevent overwriting logs if previous rotation failed to rename the file.
+            self._kwargs["mode"] = "a+" if "+" in self._kwargs["mode"] else "a"
+
         if self._watch:
             fileno = self._file.fileno()
             result = os.fstat(fileno)
@@ -244,13 +291,13 @@ class FileSink:
             self._file_ino = result[ST_INO]
 
     def _close_file(self):
-        self._file.flush()
-        self._file.close()
-
-        self._file = None
-        self._file_path = None
-        self._file_dev = -1
-        self._file_ino = -1
+        try:
+            self._file.close()
+        finally:
+            self._file = None
+            self._file_path = None
+            self._file_dev = -1
+            self._file_ino = -1
 
     def _reopen_if_needed(self):
         # Implemented based on standard library:
@@ -273,6 +320,14 @@ class FileSink:
     def _terminate_file(self, *, is_rotating=False):
         old_path = self._file_path
 
+        if is_rotating:
+            if self._pending_rotation is not None:
+                old_path = self._pending_rotation
+                if not os.path.exists(old_path):
+                    old_path = None
+            else:
+                self._pending_rotation = old_path
+
         if self._file is not None:
             self._close_file()
 
@@ -284,8 +339,10 @@ class FileSink:
                 creation_time = get_ctime(old_path)
                 root, ext = os.path.splitext(old_path)
                 renamed_path = generate_rename_path(root, ext, creation_time)
-                os.rename(old_path, renamed_path)
+                rename_file(old_path, renamed_path)
                 old_path = renamed_path
+
+            self._pending_rotation = None
 
         if is_rotating or self._rotation_function is None:
             if self._compression_function is not None and old_path is not None:
@@ -331,9 +388,6 @@ class FileSink:
             size = string_parsers.parse_size(rotation)
             if size is not None:
                 return FileSink._make_rotation_function(size)
-            interval = string_parsers.parse_duration(rotation)
-            if interval is not None:
-                return FileSink._make_rotation_function(interval)
             frequency = string_parsers.parse_frequency(rotation)
             if frequency is not None:
                 return Rotation.RotationTime(frequency)
@@ -346,12 +400,24 @@ class FileSink:
                     time = datetime.time(0, 0, 0)
                 step_forward = partial(Rotation.forward_weekday, weekday=day)
                 return Rotation.RotationTime(step_forward, time, day)
+            interval = string_parsers.parse_duration(rotation)
+            if interval is not None:
+                return FileSink._make_rotation_function(interval)
             raise ValueError("Cannot parse rotation from: '%s'" % rotation)
+        if isinstance(rotation, bool):
+            raise TypeError(
+                "Invalid rotation, it should be a size, a time, a timedelta, or a callable, "
+                "not a bool"
+            )
         if isinstance(rotation, (numbers.Real, decimal.Decimal)):
+            if not rotation >= 0:
+                raise ValueError("Invalid rotation size (expected >= 0): '%s'" % rotation)
             return partial(Rotation.rotation_size, size_limit=rotation)
         if isinstance(rotation, datetime.time):
             return Rotation.RotationTime(Rotation.forward_day, rotation)
         if isinstance(rotation, datetime.timedelta):
+            if rotation <= datetime.timedelta(0):
+                raise ValueError("Invalid rotation interval (expected > 0): '%s'" % rotation)
             step_forward = partial(Rotation.forward_interval, interval=rotation)
             return Rotation.RotationTime(step_forward)
         if callable(rotation):
@@ -367,9 +433,17 @@ class FileSink:
             if interval is None:
                 raise ValueError("Cannot parse retention from: '%s'" % retention)
             return FileSink._make_retention_function(interval)
+        if isinstance(retention, bool):
+            raise TypeError(
+                "Invalid retention, it should be a count, a timedelta, or a callable, not a bool"
+            )
         if isinstance(retention, int):
+            if retention < 0:
+                raise ValueError("Invalid retention count (expected >= 0): '%s'" % retention)
             return partial(Retention.retention_count, number=retention)
         if isinstance(retention, datetime.timedelta):
+            if retention < datetime.timedelta(0):
+                raise ValueError("Invalid retention interval (expected >= 0): '%s'" % retention)
             return partial(Retention.retention_age, seconds=retention.total_seconds())
         if callable(retention):
             return retention

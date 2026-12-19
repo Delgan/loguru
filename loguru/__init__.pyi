@@ -1,6 +1,7 @@
 import sys
 from asyncio import AbstractEventLoop
 from datetime import datetime, time, timedelta
+from decimal import Decimal
 from logging import Handler
 from multiprocessing.context import BaseContext
 from types import TracebackType
@@ -17,6 +18,7 @@ from typing import (
     Optional,
     Pattern,
     Sequence,
+    Set,
     TextIO,
     Tuple,
     Type,
@@ -65,7 +67,16 @@ class _GeneratorContextManager(ContextManager[_T], Generic[_T]):
         traceback: Optional[TracebackType],
     ) -> Optional[bool]: ...
 
-Catcher = NewType("Catcher", _GeneratorContextManager[None])
+class _CatcherContextManager(_GeneratorContextManager[None]):
+    async def __aenter__(self) -> None: ...
+    async def __aexit__(
+        self,
+        type: Optional[Type[BaseException]],
+        value: Optional[BaseException],
+        traceback: Optional[TracebackType],
+    ) -> Optional[bool]: ...
+
+Catcher = NewType("Catcher", _CatcherContextManager)
 Contextualizer = NewType("Contextualizer", _GeneratorContextManager[None])
 AwaitableCompleter = Awaitable[None]
 
@@ -127,6 +138,7 @@ FilterFunction = Callable[[Record], bool]
 FormatFunction = Callable[[Record], str]
 PatcherFunction = Callable[[Record], None]
 RotationFunction = Callable[[Message, TextIO], bool]
+_RotationCondition = Union[str, float, Decimal, time, timedelta, RotationFunction]
 RetentionFunction = Callable[[List[str]], None]
 CompressionFunction = Callable[[str], None]
 
@@ -143,6 +155,7 @@ class BasicHandlerConfig(TypedDict, total=False):
     backtrace: bool
     diagnose: bool
     enqueue: bool
+    context: Optional[Union[str, BaseContext]]
     catch: bool
 
 class FileHandlerConfig(TypedDict, total=False):
@@ -156,15 +169,13 @@ class FileHandlerConfig(TypedDict, total=False):
     backtrace: bool
     diagnose: bool
     enqueue: bool
+    context: Optional[Union[str, BaseContext]]
     catch: bool
     rotation: Optional[
         Union[
-            str,
-            int,
-            time,
-            timedelta,
-            RotationFunction,
-            list[Union[str, int, time, timedelta, RotationFunction]],
+            _RotationCondition,
+            Sequence[_RotationCondition],
+            Set[_RotationCondition],
         ]
     ]
     retention: Optional[Union[str, int, timedelta, RetentionFunction]]
@@ -258,12 +269,9 @@ class Logger:
         catch: bool = ...,
         rotation: Optional[
             Union[
-                str,
-                int,
-                time,
-                timedelta,
-                RotationFunction,
-                list[Union[str, int, time, timedelta, RotationFunction]],
+                _RotationCondition,
+                Sequence[_RotationCondition],
+                Set[_RotationCondition],
             ]
         ] = ...,
         retention: Optional[Union[str, int, timedelta, RetentionFunction]] = ...,
@@ -405,3 +413,4 @@ class Logger:
     def stop(self, *args: Any, **kwargs: Any) -> None: ...
 
 logger: Logger
+__version__: str

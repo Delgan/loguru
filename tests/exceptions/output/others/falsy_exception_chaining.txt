@@ -1,0 +1,28 @@
+
+Traceback (most recent call last):
+  File "tests/exceptions/source/others/falsy_exception_chaining.py", line 16, in cause
+    1 / 0
+ZeroDivisionError: division by zero
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "tests/exceptions/source/others/falsy_exception_chaining.py", line 29, in <module>
+    cause()
+  File "tests/exceptions/source/others/falsy_exception_chaining.py", line 18, in cause
+    raise FalsyError("Explicit") from e
+FalsyError: Explicit
+
+Traceback (most recent call last):
+  File "tests/exceptions/source/others/falsy_exception_chaining.py", line 23, in context
+    1 / 0
+ZeroDivisionError: division by zero
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "tests/exceptions/source/others/falsy_exception_chaining.py", line 32, in <module>
+    context()
+  File "tests/exceptions/source/others/falsy_exception_chaining.py", line 25, in context
+    raise FalsyError("Implicit")
+FalsyError: Implicit

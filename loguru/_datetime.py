@@ -38,6 +38,33 @@ def _default_datetime_formatter(dt):
     )
 
 
+def _iso_millis_formatter(dt):
+    return "%04d-%02d-%02d %02d:%02d:%02d.%03d" % (
+        dt.year,
+        dt.month,
+        dt.day,
+        dt.hour,
+        dt.minute,
+        dt.second,
+        dt.microsecond // 1000,
+    )
+
+
+def _iso_seconds_formatter(dt):
+    return "%04d-%02d-%02d %02d:%02d:%02d" % (
+        dt.year,
+        dt.month,
+        dt.day,
+        dt.hour,
+        dt.minute,
+        dt.second,
+    )
+
+
+def _hms_formatter(dt):
+    return "%02d:%02d:%02d" % (dt.hour, dt.minute, dt.second)
+
+
 def _format_timezone(dt, *, sep):
     tzinfo = dt.tzinfo or timezone.utc
     offset = tzinfo.utcoffset(dt).total_seconds()
@@ -56,6 +83,12 @@ def _format_timezone(dt, *, sep):
 def _compile_format(spec):
     if spec == "YYYY-MM-DD HH:mm:ss.SSS Z":
         return _default_datetime_formatter
+    if spec == "YYYY-MM-DD HH:mm:ss.SSS":
+        return _iso_millis_formatter
+    if spec == "YYYY-MM-DD HH:mm:ss":
+        return _iso_seconds_formatter
+    if spec == "HH:mm:ss":
+        return _hms_formatter
 
     is_utc = spec.endswith("!UTC")
 
@@ -150,6 +183,11 @@ def _fallback_tzinfo(timestamp):
     return timezone(timedelta(seconds=seconds), zone)
 
 
+@lru_cache(maxsize=16)
+def _make_timezone(seconds, zone):
+    return timezone(timedelta(seconds=seconds), zone)
+
+
 def _get_tzinfo(timestamp):
     try:
         local = localtime(timestamp)
@@ -166,7 +204,7 @@ def _get_tzinfo(timestamp):
         return _fallback_tzinfo(timestamp)
 
     try:
-        return timezone(timedelta(seconds=seconds), zone)
+        return _make_timezone(seconds, zone)
     except ValueError:
         # The number of seconds returned by "tm_gmtoff" might be invalid on Windows (year 2038+).
         # Curiously, the fallback workaround does not exhibit the same problem.
@@ -177,4 +215,19 @@ def aware_now():
     now = datetime_.now()
     timestamp = now.timestamp()
     tzinfo = _get_tzinfo(timestamp)
-    return datetime.combine(now.date(), now.time().replace(tzinfo=tzinfo))
+
+    # Compatibility workaround for Python 3.5.
+    fold = getattr(now, "fold", 0)
+    kwargs = {"fold": fold} if fold else {}
+
+    return datetime(
+        now.year,
+        now.month,
+        now.day,
+        now.hour,
+        now.minute,
+        now.second,
+        now.microsecond,
+        tzinfo,
+        **kwargs,
+    )

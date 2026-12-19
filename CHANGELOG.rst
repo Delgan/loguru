@@ -1,6 +1,14 @@
 `Unreleased`_
 =============
 
+- Make file rotation more resilient to transient filesystem errors, such as on NFS (`#1547 <https://github.com/Delgan/loguru/pull/1547>`_).
+- Fix incomplete tracebacks when logging a ``BaseExceptionGroup`` containing non-``Exception`` errors (`#1542 <https://github.com/Delgan/loguru/issues/1542>`_, thanks `@Rajatendu1 <https://github.com/Rajatendu1>`_).
+- Fix ``rotation`` strings such as ``"5 PM"`` or ``"12 am"`` being rejected with an "Invalid unit" error instead of being parsed as a time of day (`#1556 <https://github.com/Delgan/loguru/pull/1556>`_, thanks `@Branson404 <https://github.com/Branson404>`_).
+- Fix unsupported key/attribute access on unnumbered fields, such as ``"{.real}"`` or ``"{[0]}"``, when ``logger.opt(colors=True)`` (`#1560 <https://github.com/Delgan/loguru/pull/1560>`_, thanks `@Branson404 <https://github.com/Branson404>`_).
+
+`0.8.0`_ (2026-11-11)
+=====================
+
 - Change the default log format to include the timezone offset since it produces less ambiguous logs (`#856 <https://github.com/Delgan/loguru/pull/856>`_, thanks `@tim-x-y-z <https://github.com/tim-x-y-z>`_).
 - Add new ``logger.reinstall()`` method to automatically set up the ``logger`` in spawned child processes (`#818 <https://github.com/Delgan/loguru/issues/818>`_, thanks `@monchin <https://github.com/monchin>`_).
 - Add support for template strings used as log messages (`#1397 <https://github.com/Delgan/loguru/issues/1397>`_, thanks `@TurtleOrangina <https://github.com/TurtleOrangina>`_).
@@ -10,12 +18,17 @@
 - Fix parsing of 12-hour rotation times without seconds (`#1474 <https://github.com/Delgan/loguru/issues/1474>`_, thanks `@c-tonneslan <https://github.com/c-tonneslan>`_).
 - Fix a ``"<weekday> at <time>"`` rotation firing its first rotation on the creation day instead of the requested weekday when the time of day was later than the creation time (`#1484 <https://github.com/Delgan/loguru/pull/1484>`_, thanks `@gaoflow <https://github.com/gaoflow>`_).
 - Fix hex color short code expansion (`#1426 <https://github.com/Delgan/loguru/issues/1426>`_, thanks `@turkoid <https://github.com/turkoid>`_).
+- Fix possible regular expression denial of service (ReDoS) when parsing color markups in strings containing long sequences of backslashes (`#1537 <https://github.com/Delgan/loguru/issues/1537>`_).
 - Fix possible internal error when dealing with (rare) frame objects missing a ``f_lineno`` value (`#1435 <https://github.com/Delgan/loguru/issues/1435>`_).
 - Fix a regression preventing formatting of ``record["time"]`` when using ``zoneinfo.ZoneInfo`` timezones (`#1260 <https://github.com/Delgan/loguru/pull/1260>`_, thanks `@bijlpieter <https://github.com/bijlpieter>`_).
 - Fix possible ``ValueError`` raised on Windows when system clock was set far ahead in the future (`#1291 <https://github.com/Delgan/loguru/issues/1291>`_).
 - Fix externally raised ``Exception`` possibly causing invalid state generating repeated ``RuntimeError`` of avoided deadlock (`#1335 <https://github.com/Delgan/loguru/issues/1335>`_).
 - Fix incorrect formatting of negative timezone offsets with sub-minute components (`#1500 <https://github.com/Delgan/loguru/issues/1500>`_).
 - Fix incorrect formatting of negative timestamps (`#1501 <https://github.com/Delgan/loguru/issues/1501>`_).
+- Fix incorrect thread and process identifiers of standard logging ``Handler`` records when using ``enqueue=True`` (`#1527 <https://github.com/Delgan/loguru/issues/1527>`_).
+- Fix ``catch=True`` being ignored for exceptions raised during sink termination, such as file retention or compression triggered by ``logger.remove()`` (`#1532 <https://github.com/Delgan/loguru/issues/1532>`_).
+- Fix ``logger.parse()`` decoding log files with the locale encoding instead of UTF-8 when given a path, which failed on non-ASCII logs written using the file sink default encoding on Windows (`#1540 <https://github.com/Delgan/loguru/pull/1540>`_).
+- Fix formatting of truncated ``ExceptionGroup`` errors, which used a plural for a single remaining exception and could miss the closing ruler (`#1541 <https://github.com/Delgan/loguru/pull/1541>`_, thanks `@JeremyL691 <https://github.com/JeremyL691>`_).
 - Respect the ``.level`` attribute of standard logging ``Handler`` used as sink, which was previously ignored (`#1409 <https://github.com/Delgan/loguru/issues/1409>`_).
 - Allow the ``rotation`` argument of file sinks to accept a list of rotation conditions, any of which can trigger the rotation (`#1174 <https://github.com/Delgan/loguru/issues/1174>`_, thanks `@CollinHeist <https://github.com/CollinHeist>`_).
 - Honor the ``NO_COLOR`` environment variable which disables color output by default if ``colorize`` is not provided (`#1178 <https://github.com/Delgan/loguru/issues/1178>`_).
@@ -261,8 +274,8 @@
 
 Initial release.
 
-
-.. _Unreleased: https://github.com/delgan/loguru/compare/0.7.3...master
+.. _Unreleased: https://github.com/delgan/loguru/compare/0.8.0...master
+.. _0.8.0: https://github.com/delgan/loguru/releases/tag/0.8.0
 .. _0.7.3: https://github.com/delgan/loguru/releases/tag/0.7.3
 .. _0.7.2: https://github.com/delgan/loguru/releases/tag/0.7.2
 .. _0.7.1: https://github.com/delgan/loguru/releases/tag/0.7.1

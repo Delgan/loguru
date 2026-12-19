@@ -49,6 +49,30 @@ def _expected_fallback_time_zone():
             "2018-06-09 01-02-03 000045 EST -0500",
         ),
         (
+            "YYYY-MM-DD HH:mm:ss.SSS Z",
+            "2018-06-09 01:02:03.123456",
+            ("EST", -18000),
+            "2018-06-09 01:02:03.123 -05:00",
+        ),
+        (
+            "YYYY-MM-DD HH:mm:ss.SSS",
+            "2018-06-09 01:02:03.123456",
+            ("EST", -18000),
+            "2018-06-09 01:02:03.123",
+        ),
+        (
+            "YYYY-MM-DD HH:mm:ss",
+            "2018-06-09 01:02:03.123456",
+            ("EST", -18000),
+            "2018-06-09 01:02:03",
+        ),
+        (
+            "HH:mm:ss",
+            "2018-06-09 01:02:03.123456",
+            ("EST", -18000),
+            "01:02:03",
+        ),
+        (
             "%Y-%m-%d %H-%M-%S %f %Z!UTC",
             "2018-06-09 01:02:03.000045",
             ("UTC", 0),
@@ -249,6 +273,18 @@ def test_localtime_raising_exception(writer, freeze_time, monkeypatch, exception
             zone = _expected_fallback_time_zone()
 
             assert result == "2011 01 02 03 04 05 600000 +0200 %s\n" % zone
+
+
+@pytest.mark.skipif(sys.version_info < (3, 6), reason="datetime.fold is not available")
+def test_formatting_time_fold(writer, freeze_time, monkeypatch):
+    now = datetime.datetime(2024, 11, 3, 1, 30, fold=1)
+    with freeze_time(now, ("EST", -18000)), monkeypatch.context() as context:
+        # Freezegun drops fold when constructing the frozen datetime.
+        context.setattr(datetime.datetime, "now", Mock(return_value=now))
+
+        logger.add(writer, format="{time.fold}")
+        logger.debug("Test")
+        assert writer.read() == "1\n"
 
 
 @pytest.mark.skipif(sys.version_info < (3, 9), reason="No zoneinfo module available")

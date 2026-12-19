@@ -113,7 +113,7 @@ from threading import current_thread
 
 from . import _asyncio_loop, _colorama, _defaults, _filters
 from ._better_exceptions import ExceptionFormatter
-from ._colorizer import Colorizer, try_formatting
+from ._colorizer import Colorizer, raise_formatting_error
 from ._contextvars import ContextVar
 from ._datetime import aware_now
 from ._error_interceptor import ErrorInterceptor
@@ -238,6 +238,12 @@ class Core:
         self.__dict__.update(state)
         self.thread_locals = threading.local()
         self.lock = create_logger_lock()
+
+
+@functools.lru_cache(maxsize=256)
+def _split_filename(co_filename):
+    file_name = basename(co_filename)
+    return file_name, splitext(file_name)[0]
 
 
 class Logger:
@@ -652,12 +658,19 @@ class Logger:
         current date at file creation. The file is closed at sink stop, i.e. when the application
         ends or the handler is removed.
 
+        .. warning::
+
+            A file sink must not share its output path with another file handler (using ``"{time}"``
+            alone does not prevent conflicts). In particular, make sure the logger configuration
+            isn't duplicated by spawned child processes or Gunicorn workers. See the
+            :ref:`file handler conflicts FAQ <file-handler-conflicts>` for details.
+
         The ``rotation`` check is made before logging each message. If there is already an existing
         file with the same name that the file to be created, then the existing file is renamed by
         appending the date to its basename to prevent file overwriting. This parameter accepts:
 
-        - an |int| which corresponds to the maximum file size in bytes before that the current
-          logged file is closed and a new one started over.
+        - an |int| which specifies the (approximate) maximum file size in bytes before the current
+          log file is closed and a new one is started.
         - a |timedelta| which indicates the frequency of each new rotation.
         - a |time| which specifies the hour when the daily rotation should occur.
         - a |str| for human-friendly parametrization of one of the previously enumerated types.
@@ -717,7 +730,7 @@ class Logger:
         prepending a ``\`` like for example ``\<blue>``. To prevent the escaping to occur, you can
         simply double the ``\`` (e.g. ``\\<blue>`` will print a literal ``\`` before colored text).
         If, for some reason, you need to escape a string programmatically, note that the regex used
-        internally to parse markup tags is ``r"(\\*)(</?(?:[fb]g\s)?[^<>\s]*>)"``.
+        internally to parse markup tags is ``r"(?<!\\)(\\*)(</?(?:[fb]g\s)?[^<>\s]*>)"``.
 
         Note that when logging a message with ``opt(colors=True)``, color tags present in the
         formatting arguments (``args`` and ``kwargs``) are completely ignored. This is important if
@@ -1098,7 +1111,7 @@ class Logger:
         >>> logger.remove(i)
         >>> logger.info("No longer logging")
         """
-        if not (handler_id is None or isinstance(handler_id, int)):
+        if not (handler_id is None or type(handler_id) is int):
             raise TypeError(
                 "Invalid handler id, it should be an integer as returned "
                 "by the 'add()' method (or None), not: '%s'" % type(handler_id).__name__
@@ -1947,7 +1960,9 @@ class Logger:
         Parameters
         ----------
         file : |str|, |Path| or |file-like object|_
-            The path of the log file to be parsed, or an already opened file object.
+            The path of the log file to be parsed, or an already opened file object. A path is read
+            as UTF-8, the default encoding of file sinks. To parse a log file using another
+            encoding, open it beforehand and pass the file object instead.
         pattern : |str| or |re.Pattern|_
             The regex to use for logs parsing, it should contain named groups which will be included
             in the returned dict.
@@ -1988,7 +2003,7 @@ class Logger:
 
             @contextlib.contextmanager
             def opener():
-                with open(str(file)) as fileobj:
+                with open(str(file), encoding="utf8") as fileobj:
                     yield fileobj
 
         elif hasattr(file, "read") and callable(file.read):
@@ -2132,15 +2147,16 @@ class Logger:
 
         current_datetime = aware_now()
 
-        file_name = basename(co_filename)
+        file_name, module_name = _split_filename(co_filename)
         thread = current_thread()
         process = current_process()
         elapsed = current_datetime - start_time
 
-        if exception:
-            if isinstance(exception, BaseException):
-                type_, value, traceback = (type(exception), exception, exception.__traceback__)
-            elif isinstance(exception, tuple):
+        if isinstance(exception, BaseException):
+            type_, value, traceback = (type(exception), exception, exception.__traceback__)
+            exception = RecordException(type_, value, traceback)
+        elif exception:
+            if isinstance(exception, tuple):
                 type_, value, traceback = exception
             else:
                 type_, value, traceback = sys.exc_info()
@@ -2160,7 +2176,7 @@ class Logger:
             "level": RecordLevel(level_name, level_no, level_icon),
             "line": f_lineno,
             "message": str(message),
-            "module": splitext(file_name)[0],
+            "module": module_name,
             "name": name,
             "process": RecordProcess(process.ident, process.name),
             "template": str(message),
@@ -2191,8 +2207,10 @@ class Logger:
             log_record["message"] = colored_message.stripped
         elif args or kwargs:
             colored_message = None
-            with try_formatting(KeyError, IndexError, AttributeError, ValueError):
+            try:
                 log_record["message"] = message.format(*args, **kwargs)
+            except (KeyError, IndexError, AttributeError, ValueError) as e:
+                raise_formatting_error(e)
         else:
             colored_message = None
 

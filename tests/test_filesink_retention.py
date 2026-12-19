@@ -236,6 +236,27 @@ def test_retention_at_rotation(tmp_path, mode):
     check_dir(tmp_path, size=2)
 
 
+def test_retention_after_rotation_retry(tmp_path, monkeypatch):
+    (tmp_path / "test.log.1").write_text("Old\n")
+    logger.add(
+        tmp_path / "test.log",
+        rotation=Mock(side_effect=[False, True]),
+        retention=0,
+        format="{message}",
+        catch=False,
+    )
+    logger.info("First")
+
+    with monkeypatch.context() as context:
+        context.setattr(os, "rename", Mock(side_effect=PermissionError("Rename error")))
+        with pytest.raises(OSError, match="same filename pattern"):
+            logger.info("Rotating")
+
+    check_dir(tmp_path, files=[("test.log.1", "Old\n"), ("test.log", "First\n")])
+    logger.info("Second")
+    check_dir(tmp_path, files=[("test.log", "Second\n")])
+
+
 @pytest.mark.parametrize("mode", ["a", "a+", "w", "x"])
 def test_retention_at_remove_without_rotation(tmp_path, mode):
     i = logger.add(tmp_path / "file.log", retention=0, mode=mode)
@@ -326,6 +347,29 @@ def test_exception_during_retention_at_remove(tmp_path, capsys, delay):
     i = logger.add(
         tmp_path / "test.log",
         format="{message}",
+        retention=Mock(side_effect=[Exception("Retention error"), None]),
+        catch=True,
+        delay=delay,
+    )
+    logger.debug("AAA")
+
+    logger.remove(i)
+
+    logger.debug("Nope")
+
+    check_dir(tmp_path, files=[("test.log", "AAA\n")])
+
+    out, err = capsys.readouterr()
+    assert out == ""
+    assert err.count("Logging error in Loguru Handler") == 1
+    assert err.count("Exception: Retention error") == 1
+
+
+@pytest.mark.parametrize("delay", [True, False])
+def test_exception_during_retention_at_remove_not_caught(tmp_path, capsys, delay):
+    i = logger.add(
+        tmp_path / "test.log",
+        format="{message}",
         retention=Mock(side_effect=[OSError("Retention error"), None]),
         catch=False,
         delay=delay,
@@ -341,6 +385,28 @@ def test_exception_during_retention_at_remove(tmp_path, capsys, delay):
 
     out, err = capsys.readouterr()
     assert out == err == ""
+
+
+def test_deletion_error_during_retention(tmp_path, monkeypatch):
+    path = tmp_path / "test.log"
+    i = logger.add(path, retention=0, catch=False)
+    remove = Mock(side_effect=PermissionError("Deletion error"))
+
+    with monkeypatch.context() as context:
+        context.setattr(os, "remove", remove)
+        with pytest.raises(OSError, match=r"same filename pattern"):
+            logger.remove(i)
+
+    remove.assert_called_once_with(str(path))
+
+
+@pytest.mark.parametrize("retention", [True, False])
+def test_retention_rejects_bool(retention):
+    with pytest.raises(
+        TypeError,
+        match=r"^Invalid retention, it should be a count, a timedelta, or a callable, not a bool",
+    ):
+        logger.add("test.log", retention=retention)
 
 
 @pytest.mark.parametrize("retention", [datetime.time(12, 12, 12), os, object()])
@@ -369,3 +435,20 @@ def test_out_of_range_retention_duration(retention):
         ValueError, match=r"^Duration out of range while parsing duration: '[^']+'$"
     ):
         logger.add("test.log", retention=retention)
+
+
+@pytest.mark.parametrize("retention", [-1, -5])
+def test_invalid_retention_count(tmp_path, retention):
+    with pytest.raises(ValueError, match=r"^Invalid retention count"):
+        logger.add(tmp_path / "test.log", retention=retention)
+
+
+@pytest.mark.parametrize("retention", [datetime.timedelta(seconds=-1), "-1 day", "-30 minutes"])
+def test_invalid_retention_interval(tmp_path, retention):
+    with pytest.raises(ValueError, match=r"^Invalid retention interval"):
+        logger.add(tmp_path / "test.log", retention=retention)
+
+
+@pytest.mark.parametrize("retention", [0, datetime.timedelta(0), "0 seconds"])
+def test_zero_retention_is_allowed(tmp_path, retention):
+    logger.add(tmp_path / "test.log", retention=retention)
