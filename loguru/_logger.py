@@ -2060,13 +2060,18 @@ class Logger:
                 yield from matches[:-1]
 
     @staticmethod
-    def _template_to_string(template):
+    def _template_to_string(template, *, escape_braces=False):
 
         def item_to_string(item):
             if isinstance(item, templatelib.Interpolation):
                 if isinstance(item.value, templatelib.Template):
-                    return Logger._template_to_string(item.value)
-                return format(templatelib.convert(item.value, item.conversion), item.format_spec)
+                    return Logger._template_to_string(item.value, escape_braces=escape_braces)
+                text = format(templatelib.convert(item.value, item.conversion), item.format_spec)
+                if escape_braces:
+                    # Braces coming from interpolated values are literal and must not be
+                    # interpreted when the rendered message is later formatted with arguments.
+                    return text.replace("{", "{{").replace("}", "}}")
+                return text
             return item
 
         return "".join(item_to_string(item) for item in template)
@@ -2158,7 +2163,10 @@ class Logger:
             exception = None
 
         if is_template(message):
-            message = self._template_to_string(message)
+            template = message
+            message = self._template_to_string(template)
+        else:
+            template = None
 
         log_record = {
             "elapsed": elapsed,
@@ -2191,6 +2199,9 @@ class Logger:
                     "argument while logger has been configured with '.opt(record=True)'"
                 )
             kwargs.update(record=log_record)
+
+        if template is not None and (args or kwargs):
+            message = self._template_to_string(template, escape_braces=True)
 
         if colors:
             if args or kwargs:

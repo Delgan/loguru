@@ -205,3 +205,81 @@ def test_template_string_in_catch_message(writer):
 
     result = writer.read()
     assert result == "ERROR: 2**8 = 256\n"
+
+
+@pytest.mark.skipif(sys.version_info < (3, 14), reason="Template Strings not supported")
+@pytest.mark.parametrize(
+    "options",
+    [{}, {"colors": True}, {"raw": True}, {"raw": True, "colors": True}],
+)
+class TestTemplateStringBracesInValues:
+    def test_braces_in_value_not_formatted_with_kwargs(self, writer, options):
+        logger.add(writer, format="{message}", colorize=False)
+
+        text = "ref {order_id}"
+        logger.opt(**options).info(Template("Got ", Interpolation(text)), order_id=42)
+
+        assert writer.read().strip() == parse("Got ref {order_id}")
+
+    def test_dict_value_not_formatted_with_kwargs(self, writer, options):
+        logger.add(writer, format="{message}", colorize=False)
+
+        payload = {"id": 7}
+        logger.opt(**options).info(Template("Got ", Interpolation(payload)), order_id=42)
+
+        assert writer.read().strip() == parse("Got {'id': 7}")
+
+    def test_placeholder_in_literal_still_formatted(self, writer, options):
+        logger.add(writer, format="{message}", colorize=False)
+
+        text = "{order_id}"
+        logger.opt(**options).info(
+            # Equivalent to t"Order {{order_id}}: {text}", as t-strings unescape literal braces.
+            Template("Order {order_id}: ", Interpolation(text)),
+            order_id=42,
+        )
+
+        assert writer.read().strip() == parse("Order 42: {order_id}")
+
+    def test_braces_in_value_not_formatted_with_args(self, writer, options):
+        logger.add(writer, format="{message}", colorize=False)
+
+        text = "{0} {{x}}"
+        # Equivalent to t"{0}{text}", as t-strings unescape literal braces.
+        logger.opt(**options).info(Template("{0}", Interpolation(text)), "a")
+
+        assert writer.read().strip() == parse("a{0} {{x}}")
+
+    def test_unmatched_brace_in_value_with_kwargs(self, writer, options):
+        logger.add(writer, format="{message}", colorize=False)
+
+        text = "open { brace"
+        logger.opt(**options).info(Template(Interpolation(text)), key="value")
+
+        assert writer.read().strip() == parse("open { brace")
+
+    def test_nested_template_value_braces_with_kwargs(self, writer, options):
+        logger.add(writer, format="{message}", colorize=False)
+
+        inner_value = "{key}"
+        inner = Template("{key}=", Interpolation(inner_value))
+        logger.opt(**options).info(Template("outer ", Interpolation(inner)), key="K")
+
+        assert writer.read().strip() == parse("outer K={key}")
+
+    def test_template_field_kept_unescaped(self, writer, options):
+        records = []
+        logger.add(lambda m: records.append(m.record), format="{message}", colorize=False)
+
+        text = "{key}"
+        logger.opt(**options).info(Template("a ", Interpolation(text)), key="K")
+
+        assert records[0]["template"] == "a {key}"
+
+    def test_braces_in_value_without_args(self, writer, options):
+        logger.add(writer, format="{message}", colorize=False)
+
+        text = "{key} {{x}}"
+        logger.opt(**options).info(Template(Interpolation(text)))
+
+        assert writer.read().strip() == parse("{key} {{x}}")
