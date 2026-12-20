@@ -136,8 +136,9 @@ class Rotation:
         return file.tell() + len(message) > size_limit
 
     class RotationTime:
-        def __init__(self, step_forward, time_target=None, day_target=None):
+        def __init__(self, step_forward, time_target=None, day_target=None, *, interval=None):
             self._step_forward = step_forward
+            self._interval = interval
             self._time_target = time_target
             self._day_target = day_target
             self._limit = None
@@ -184,8 +185,13 @@ class Rotation:
                 record_time = record_time.replace(tzinfo=None)
 
             if record_time >= self._limit:
-                while self._limit <= record_time:
-                    self._limit = self._step_forward(self._limit)
+                if self._interval is not None:
+                    # Keep the original schedule even if several intervals elapsed between logs.
+                    elapsed = record_time - self._limit
+                    self._limit += (elapsed // self._interval + 1) * self._interval
+                else:
+                    while self._limit <= record_time:
+                        self._limit = self._step_forward(self._limit)
                 return True
             return False
 
@@ -419,7 +425,7 @@ class FileSink:
             if rotation <= datetime.timedelta(0):
                 raise ValueError("Invalid rotation interval (expected > 0): '%s'" % rotation)
             step_forward = partial(Rotation.forward_interval, interval=rotation)
-            return Rotation.RotationTime(step_forward)
+            return Rotation.RotationTime(step_forward, interval=rotation)
         if callable(rotation):
             return rotation
         raise TypeError("Cannot infer rotation for objects of type: '%s'" % type(rotation).__name__)
