@@ -163,7 +163,7 @@ def parse_duration(duration: str) -> Optional[datetime.timedelta]:
         or if the duration exceeds the range representable by ``datetime.timedelta``.
     """
     duration = duration.strip()
-    reg = r"(?:([e\+\-\.\d]+)\s*([a-z]+)[\s\,]*)"
+    reg = re.compile(r"(?:([e\+\-\.\d]+)\s*([a-z]+)[\s\,]*)", flags=re.I)
 
     units = [
         ("y|years?", 31536000),
@@ -179,9 +179,11 @@ def parse_duration(duration: str) -> Optional[datetime.timedelta]:
 
     matches = []
     pos = 0
-    for match in re.finditer(reg, duration, flags=re.I):
-        if match.start() != pos:
-            return None
+
+    while True:
+        match = reg.match(duration, pos)
+        if match is None:
+            break
         matches.append(match.groups())
         pos = match.end()
 
