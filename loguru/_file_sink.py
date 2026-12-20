@@ -275,7 +275,12 @@ class FileSink:
         return []
 
     def _create_path(self):
-        path = self._path.format_map({"time": FileDateFormatter()})
+        try:
+            path = self._path.format_map({"time": FileDateFormatter()})
+        except KeyError as error:
+            raise KeyError(
+                "Unknown field %r in file path. Use {{ and }} for literal braces." % error.args[0]
+            ) from None
         return os.path.abspath(path)
 
     def _create_dirs(self, path):

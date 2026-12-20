@@ -649,8 +649,8 @@ class Logger:
 
         If the sink is a |str| or a |Path|, the corresponding file will be opened for writing logs.
         The path can also contain a special ``"{time}"`` field that will be formatted with the
-        current date at file creation. The file is closed at sink stop, i.e. when the application
-        ends or the handler is removed.
+        current date at file creation (escape literal braces by doubling them). The file is closed
+        at sink stop, i.e. when the application ends or the handler is removed.
 
         .. warning::
 
