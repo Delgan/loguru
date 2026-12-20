@@ -1,4 +1,5 @@
 import datetime
+import time
 
 import pytest
 
@@ -56,6 +57,22 @@ def test_parse_duration_units(aliases, expected):
 def test_parse_duration_multiple_units():
     duration = datetime.timedelta(hours=1, minutes=49, seconds=30)
     assert _string_parsers.parse_duration("+1.5 H, 2e1 MIN-30s") == duration
+
+
+def test_parse_duration_pathological_pattern():
+    start = time.perf_counter()
+    result = _string_parsers.parse_duration("1" + "e" * 200000 + "!")
+    end = time.perf_counter()
+    assert result is None
+    assert end - start < 1.0
+
+
+def test_parse_duration_long_value_run():
+    start = time.perf_counter()
+    result = _string_parsers.parse_duration("1" * 30000)
+    end = time.perf_counter()
+    assert result is None
+    assert end - start < 1.0
 
 
 @pytest.mark.parametrize(
