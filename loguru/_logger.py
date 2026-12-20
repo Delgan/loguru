@@ -1295,6 +1295,9 @@ class Logger:
                 return None
 
             def __exit__(self, type_, value, traceback_):
+                return self._exit(type_, value, traceback_)
+
+            def _exit(self, type_, value, traceback_):
                 if type_ is None:
                     return None
 
@@ -1316,8 +1319,7 @@ class Logger:
                 from_decorator = self._from_decorator
                 _, depth, _, *options = logger._options
 
-                if from_decorator:
-                    depth += 1
+                depth += 2 if from_decorator else 1
 
                 catch_options = [(type_, value, traceback_), depth, True, *options]
 
@@ -1362,6 +1364,9 @@ class Logger:
                         def __init__(self, gen):
                             self._gen = gen
 
+                        def __anext__(self):
+                            return self.asend(None)
+
                         async def asend(self, value):
                             with catcher:
                                 try:
@@ -1378,6 +1383,10 @@ class Logger:
                                     pass
                             raise StopAsyncIteration
 
+                        async def aclose(self):
+                            with catcher:
+                                await self._gen.aclose()
+
                     def catch_wrapper(*args, **kwargs):
                         gen = function(*args, **kwargs)
                         return AsyncGenCatchWrapper(gen)
@@ -1393,10 +1402,10 @@ class Logger:
                 return catch_wrapper
 
             async def __aenter__(self):
-                return self.__enter__()
+                return None
 
             async def __aexit__(self, type_, value, traceback_):
-                return self.__exit__(type_, value, traceback_)
+                return self._exit(type_, value, traceback_)
 
         return Catcher(False)
 

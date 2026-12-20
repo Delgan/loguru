@@ -448,6 +448,50 @@ def test_async_context_manager():
     assert asyncio.run(coro()) == 1
 
 
+def test_async_context_manager_record(writer):
+    records = []
+    logger.add(
+        writer,
+        format="{name} | {file.name} | {function} | {message}",
+        backtrace=False,
+        diagnose=False,
+        colorize=False,
+    )
+    logger.add(lambda m: records.append(m.record))
+
+    async def coro():
+        async with logger.catch():
+            1 / 0  # noqa: B018
+
+    asyncio.run(coro())
+
+    assert len(records) == 1
+    assert records[0]["name"] == __name__
+    assert records[0]["file"].name == "test_exceptions_catch.py"
+    assert records[0]["function"] == "coro"
+    first_line = writer.read().splitlines()[0]
+    assert first_line.startswith("%s | test_exceptions_catch.py | coro | " % __name__)
+    assert "An error has been caught in function 'coro'" in first_line
+
+
+def test_async_context_manager_depth():
+    records = []
+    logger.add(lambda m: records.append(m.record))
+
+    async def inner():
+        async with logger.opt(depth=1).catch():
+            1 / 0  # noqa: B018
+
+    async def outer():
+        await inner()
+
+    asyncio.run(outer())
+
+    assert len(records) == 1
+    assert records[0]["name"] == __name__
+    assert records[0]["function"] == "outer"
+
+
 def test_error_when_decorating_class_without_parentheses():
     with pytest.raises(TypeError):
 
