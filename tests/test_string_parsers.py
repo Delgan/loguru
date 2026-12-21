@@ -35,6 +35,11 @@ def test_parse_size(size, expected):
     assert _string_parsers.parse_size(size) == expected
 
 
+@pytest.mark.parametrize("size", ["1 iB", "100iB", "100ib", "100IB"])
+def test_parse_size_rejects_standalone_binary_prefix(size):
+    assert _string_parsers.parse_size(size) is None
+
+
 @pytest.mark.parametrize(
     ("aliases", "expected"),
     [
