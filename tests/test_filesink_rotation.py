@@ -1522,7 +1522,7 @@ def test_invalid_value_size_rotation(rotation):
         logger.add("test.log", rotation=rotation)
 
 
-@pytest.mark.parametrize("rotation", ["2 days 8 foobar", "1 foobar 3 days", "3 Ki"])
+@pytest.mark.parametrize("rotation", ["2 days 8 foobar", "1 foobar 3 days", "3 Ki", "100iB"])
 def test_invalid_unit_rotation_duration(rotation):
     with pytest.raises(ValueError, match=r"^Invalid unit value while parsing duration: '[^']+'$"):
         logger.add("test.log", rotation=rotation)
