@@ -2,6 +2,8 @@ import multiprocessing
 import os
 import sys
 import threading
+import time
+from datetime import datetime, timezone
 from logging import FileHandler, Filter, Formatter, Handler, NullHandler, StreamHandler
 
 import pytest
@@ -256,6 +258,44 @@ def test_standard_handler_with_configured_level(capsys):
     out, err = capsys.readouterr()
     assert out == "a\nc\n"
     assert err == ""
+
+
+def test_time_info_with_patched_time():
+    records = []
+    handler = Handler()
+    handler.emit = records.append
+    time_ = datetime(2020, 1, 2, 3, 4, 5, 123456, tzinfo=timezone.utc)
+
+    logger.add(handler, format="{message}")
+    logger.patch(lambda record: record.update(time=time_)).info("Test")
+
+    (record,) = records
+    assert record.created == time_.timestamp()
+    assert record.msecs == 123
+
+
+def test_time_info_with_enqueue():
+    records = []
+    times = []
+    release = threading.Event()
+
+    class BlockingHandler(Handler):
+        def emit(self, record):
+            release.wait(timeout=10)
+            records.append(record)
+
+    logger.add(BlockingHandler(), format="{message}", enqueue=True)
+    logger.add(lambda message: times.append(message.record["time"].timestamp()))
+
+    logger.info("First")
+    logger.info("Second")
+    time.sleep(0.1)
+    release.set()
+    logger.complete()
+
+    assert [record.created for record in records] == times
+    delay = (records[1].relativeCreated - records[0].relativeCreated) / 1000
+    assert delay == pytest.approx(times[1] - times[0], abs=0.001)
 
 
 def test_thread_info_with_enqueue(capsys):
