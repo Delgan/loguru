@@ -276,9 +276,6 @@ def test_exception_modern(filename, minimum_python_version):
     if filename == "exception_group_catch" and platform.python_implementation() == "PyPy":
         pytest.skip("Incorrect traceback formatting on PyPy")  #  Issue #5338.
 
-    if filename == "f_string_named_unicode" and platform.python_implementation() == "PyPy":
-        pytest.skip("PyPy tokenizes named Unicode escapes in f-strings differently")
-
     compare_exception("modern", filename)
 
 
