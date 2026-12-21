@@ -136,8 +136,9 @@ class Rotation:
         return file.tell() + len(message) > size_limit
 
     class RotationTime:
-        def __init__(self, step_forward, time_target=None, day_target=None):
+        def __init__(self, step_forward, time_target=None, day_target=None, *, interval=None):
             self._step_forward = step_forward
+            self._interval = interval
             self._time_target = time_target
             self._day_target = day_target
             self._limit = None
@@ -184,8 +185,13 @@ class Rotation:
                 record_time = record_time.replace(tzinfo=None)
 
             if record_time >= self._limit:
-                while self._limit <= record_time:
-                    self._limit = self._step_forward(self._limit)
+                if self._interval is not None:
+                    # Keep the original schedule even if several intervals elapsed between logs.
+                    elapsed = record_time - self._limit
+                    self._limit += (elapsed // self._interval + 1) * self._interval
+                else:
+                    while self._limit <= record_time:
+                        self._limit = self._step_forward(self._limit)
                 return True
             return False
 
@@ -269,7 +275,12 @@ class FileSink:
         return []
 
     def _create_path(self):
-        path = self._path.format_map({"time": FileDateFormatter()})
+        try:
+            path = self._path.format_map({"time": FileDateFormatter()})
+        except KeyError as error:
+            raise KeyError(
+                "Unknown field %r in file path. Use {{ and }} for literal braces." % error.args[0]
+            ) from None
         return os.path.abspath(path)
 
     def _create_dirs(self, path):
@@ -378,16 +389,20 @@ class FileSink:
     def _make_rotation_function(rotation):
         if rotation is None:
             return None
+        return FileSink._make_rotation_condition(rotation)
+
+    @staticmethod
+    def _make_rotation_condition(rotation):
         if isinstance(rotation, (list, tuple, set)):
             if len(rotation) == 0:
                 raise ValueError("Must provide at least one rotation condition")
             return Rotation.RotationGroup(
-                [FileSink._make_rotation_function(rot) for rot in rotation]
+                [FileSink._make_rotation_condition(rot) for rot in rotation]
             )
         if isinstance(rotation, str):
             size = string_parsers.parse_size(rotation)
             if size is not None:
-                return FileSink._make_rotation_function(size)
+                return FileSink._make_rotation_condition(size)
             frequency = string_parsers.parse_frequency(rotation)
             if frequency is not None:
                 return Rotation.RotationTime(frequency)
@@ -395,14 +410,14 @@ class FileSink:
             if daytime is not None:
                 day, time = daytime
                 if day is None:
-                    return FileSink._make_rotation_function(time)
+                    return FileSink._make_rotation_condition(time)
                 if time is None:
                     time = datetime.time(0, 0, 0)
                 step_forward = partial(Rotation.forward_weekday, weekday=day)
                 return Rotation.RotationTime(step_forward, time, day)
             interval = string_parsers.parse_duration(rotation)
             if interval is not None:
-                return FileSink._make_rotation_function(interval)
+                return FileSink._make_rotation_condition(interval)
             raise ValueError("Cannot parse rotation from: '%s'" % rotation)
         if isinstance(rotation, bool):
             raise TypeError(
@@ -419,7 +434,7 @@ class FileSink:
             if rotation <= datetime.timedelta(0):
                 raise ValueError("Invalid rotation interval (expected > 0): '%s'" % rotation)
             step_forward = partial(Rotation.forward_interval, interval=rotation)
-            return Rotation.RotationTime(step_forward)
+            return Rotation.RotationTime(step_forward, interval=rotation)
         if callable(rotation):
             return rotation
         raise TypeError("Cannot infer rotation for objects of type: '%s'" % type(rotation).__name__)

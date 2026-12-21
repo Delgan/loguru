@@ -176,6 +176,23 @@ def test_time_rotation(freeze_time, tmp_path, when, hours):
     assert content == ["a\n", "b\nc\n", "d\n", "e\n"]
 
 
+@pytest.mark.parametrize("rotation", ["1 second", datetime.timedelta(seconds=1)])
+def test_interval_rotation_after_idle_period(freeze_time, tmp_path, rotation):
+    with freeze_time("2020-01-01") as frozen:
+        i = logger.add(tmp_path / "test_{time}.log", format="{message}", rotation=rotation)
+        logger.info("a")
+        frozen.tick(delta=datetime.timedelta(days=1, milliseconds=500))
+        logger.info("b")
+        frozen.tick(delta=datetime.timedelta(microseconds=499999))
+        logger.info("c")
+        frozen.tick(delta=datetime.timedelta(microseconds=1))
+        logger.info("d")
+        logger.remove(i)
+
+    content = [path.read_text() for path in sorted(tmp_path.iterdir())]
+    assert content == ["a\n", "b\nc\n", "d\n"]
+
+
 def test_time_rotation_dst(freeze_time, tmp_path):
     with freeze_time("2018-10-27 05:00:00", ("CET", 3600)):
         i = logger.add(tmp_path / "test_{time}.log", format="{message}", rotation="1 day")
@@ -1542,3 +1559,18 @@ def test_out_of_range_rotation_duration(rotation):
         ValueError, match=r"^Duration out of range while parsing duration: '[^']+'$"
     ):
         logger.add("test.log", rotation=rotation)
+
+
+@pytest.mark.parametrize(
+    "rotation",
+    [
+        [None],
+        ["10 MB", None],
+        ("10 MB", None),
+        {"10 MB", None},
+        [["10 MB", None]],
+    ],
+)
+def test_none_in_rotation_collection_rejected(tmp_path, rotation):
+    with pytest.raises(TypeError, match=r"^Cannot infer rotation for objects of type: 'NoneType'$"):
+        logger.add(tmp_path / "test.log", rotation=rotation)

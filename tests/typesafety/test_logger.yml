@@ -377,3 +377,13 @@
   main: |
     from loguru import logger
     logger.reinstall()
+
+- case: module_version
+  main: |
+    import loguru
+    from loguru import __version__
+    reveal_type(loguru.__version__)
+    reveal_type(__version__)
+  out: |
+    main:3: note: Revealed type is "str"
+    main:4: note: Revealed type is "str"

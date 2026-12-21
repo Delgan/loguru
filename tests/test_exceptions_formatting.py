@@ -265,6 +265,7 @@ def test_exception_others(filename):
         ("grouped_max_length_nested", (3, 11)),
         ("grouped_max_depth", (3, 11)),
         ("f_string", (3, 12)),  # Available since 3.6 but in 3.12 the lexer for f-string changed.
+        ("f_string_named_unicode", (3, 12)),
         ("t_string", (3, 14)),
     ],
 )
