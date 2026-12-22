@@ -375,8 +375,14 @@ class FileSink:
     @staticmethod
     def _make_glob_patterns(path):
         formatter = string.Formatter()
-        tokens = formatter.parse(path)
-        escaped = "".join(glob.escape(text) + "*" * (name is not None) for text, name, *_ in tokens)
+        escaped = ""
+
+        for text, name, format_spec, _ in formatter.parse(path):
+            escaped += glob.escape(text)
+            if name is not None:
+                # The "*" wildcard does not match across directories (e.g. "{time:YYYY/MM/DD}").
+                parts = format_spec.replace(os.sep, "/").split("/")
+                escaped += "/".join("*" if part else "" for part in parts) or "*"
 
         root, ext = os.path.splitext(escaped)
 
