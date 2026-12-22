@@ -847,6 +847,22 @@ def test_time_rotation_reopening_xattr_oserror(tmp_path_local, monkeypatch, dela
         assert filepath.read_text() == "3\n"
 
 
+@pytest.mark.parametrize("raw_xattr", [b"", b"not-a-float"])
+def test_get_ctime_linux_invalid_xattr(tmp_path, monkeypatch, raw_xattr):
+    filepath = tmp_path / "test.log"
+    filepath.write_text("log", encoding="utf-8")
+
+    with monkeypatch.context() as context:
+        context.setattr(os, "name", "posix")
+        if hasattr(os.stat_result, "st_birthtime"):
+            context.delattr(os.stat_result, "st_birthtime")
+        context.setattr(os, "getxattr", Mock(return_value=raw_xattr), raising=False)
+        context.setattr(os, "setxattr", Mock(), raising=False)
+        get_ctime, _ = load_ctime_functions()
+
+        assert get_ctime(str(filepath)) == os.stat(str(filepath)).st_mtime
+
+
 @pytest.mark.skipif(os.name != "nt", reason="Testing implementation specific to Windows")
 def test_time_rotation_windows_no_setctime(tmp_path, monkeypatch):
     import win32_setctime
