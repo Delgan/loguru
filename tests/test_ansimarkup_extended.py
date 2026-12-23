@@ -185,7 +185,17 @@ def test_invalid_hex(text, strip):
         parse(text, strip=strip)
 
 
-@pytest.mark.parametrize("text", ["<fg 256>1</fg 256>", "<bg 2222>1</bg 2222>", "<bg -1>1</bg -1>"])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "<fg 256>1</fg 256>",
+        "<bg 2222>1</bg 2222>",
+        "<bg -1>1</bg -1>",
+        "<fg \u00b2>1</fg \u00b2>",
+        "<fg \u0966>1</fg \u0966>",
+        "<bg \u00b2>1</bg \u00b2>",
+    ],
+)
 @pytest.mark.parametrize("strip", [True, False])
 def test_invalid_8bit(text, strip):
     with pytest.raises(
@@ -206,6 +216,8 @@ def test_invalid_8bit(text, strip):
         "<fg ,,>1</fg ,,>",
         "<fg 256,120,120>1</fg 256,120,120>",
         "<bg 1,2,3,4>1</bg 1,2,3,4>",
+        "<fg 0,\u00b2,255>1</fg 0,\u00b2,255>",
+        "<bg 0,\u0966,255>1</bg 0,\u0966,255>",
     ],
 )
 @pytest.mark.parametrize("strip", [True, False])
