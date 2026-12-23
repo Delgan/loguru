@@ -1,4 +1,5 @@
 import datetime
+import math
 import re
 from typing import Optional, Tuple
 
@@ -137,7 +138,10 @@ def parse_size(size: str) -> Optional[float]:
     u = "kmgtpezy".index(u.lower()) + 1 if u else 0
     i = 1024 if i else 1000
     b = {"b": 8, "B": 1}[b] if b else 1
-    return s * i**u / b
+    result = s * i**u / b
+    if not math.isfinite(result):
+        raise ValueError("Invalid non-finite value while parsing size: '%s'" % size)
+    return result
 
 
 def parse_duration(duration: str) -> Optional[datetime.timedelta]:

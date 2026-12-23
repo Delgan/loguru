@@ -145,3 +145,9 @@ def test_parse_time(time, expected):
 )
 def test_parse_daytime(daytime, expected):
     assert _string_parsers.parse_daytime(daytime) == expected
+
+
+@pytest.mark.parametrize("size", ["1e1000B", "1e1000KB", "-1e1000B"])
+def test_parse_size_non_finite_raises(size):
+    with pytest.raises(ValueError, match="non-finite"):
+        _string_parsers.parse_size(size)
