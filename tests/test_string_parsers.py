@@ -113,6 +113,11 @@ def test_parse_day(day, expected):
     assert _string_parsers.parse_day("W%d" % expected) == expected
 
 
+@pytest.mark.parametrize("day", ["w\u00b2", "w\u0966", "w\u0967"])
+def test_parse_day_rejects_non_ascii_digits(day):
+    assert _string_parsers.parse_day(day) is None
+
+
 @pytest.mark.parametrize(
     ("time", "expected"),
     [
