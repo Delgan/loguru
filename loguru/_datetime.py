@@ -65,17 +65,9 @@ def _hms_formatter(dt):
     return "%02d:%02d:%02d" % (dt.hour, dt.minute, dt.second)
 
 
-_timezone_cache = {}
-
-
 def _format_timezone(dt, *, sep):
     tzinfo = dt.tzinfo or timezone.utc
-    utcoffset = tzinfo.utcoffset(dt)
-    key = (utcoffset, sep)
-    z = _timezone_cache.get(key)
-    if z is not None:
-        return z
-    offset = utcoffset.total_seconds()
+    offset = tzinfo.utcoffset(dt).total_seconds()
     sign = "+" if offset >= 0 else "-"
     (h, m), s = divmod(abs(offset) // 60, 60), abs(offset) % 60
     z = "%s%02d%s%02d" % (sign, h, sep, m)
@@ -84,8 +76,6 @@ def _format_timezone(dt, *, sep):
             z += "%s%02d" % (sep, s)
         else:
             z += "%s%09.06f" % (sep, s)
-    if len(_timezone_cache) < 64:
-        _timezone_cache[key] = z
     return z
 
 
