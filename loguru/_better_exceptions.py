@@ -460,10 +460,7 @@ class ExceptionFormatter:
             )
             return
 
-        try:
-            traceback_limit = sys.tracebacklimit
-        except AttributeError:
-            traceback_limit = None
+        traceback_limit = getattr(sys, "tracebacklimit", None)
 
         frames, final_source = self._extract_frames(
             exc_traceback, is_first, limit=traceback_limit, from_decorator=from_decorator
