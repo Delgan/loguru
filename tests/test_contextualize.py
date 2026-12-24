@@ -30,6 +30,33 @@ def test_contextualize_as_decorator(writer):
     assert writer.read() == "Contextualized 123 bar\n"
 
 
+@pytest.mark.skipif(sys.version_info < (3, 15), reason="Coroutine decoration not supported")
+def test_contextualize_as_decorator_async(writer):
+    logger.add(writer, format="{message} {extra}")
+
+    @logger.contextualize(foo=123)
+    async def task():
+        logger.info("Contextualized")
+
+    asyncio.run(task())
+
+    assert writer.read() == "Contextualized {'foo': 123}\n"
+
+
+@pytest.mark.skipif(sys.version_info < (3, 15), reason="Generator decoration not supported")
+def test_contextualize_as_decorator_generator(writer):
+    logger.add(writer, format="{message} {extra}")
+
+    @logger.contextualize(foo=123)
+    def task():
+        logger.info("Contextualized")
+        yield
+
+    list(task())
+
+    assert writer.read() == "Contextualized {'foo': 123}\n"
+
+
 def test_contextualize_in_function(writer):
     logger.add(writer, format="{message} {extra}")
 
