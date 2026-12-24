@@ -319,8 +319,8 @@ class AnsiParser:
                 return foreground[color.lower()]
             if st == "bg" and color.upper() in background:
                 return background[color.upper()]
-            if color.isdigit() and int(color) <= 255:
-                return "\033[%s;5;%sm" % (code, color)
+            if color.isdecimal() and int(color) <= 255:
+                return "\033[%s;5;%sm" % (code, int(color))
             if (
                 color.startswith("#")
                 and all(s in "0123456789abcdef" for s in color[1:].lower())
@@ -334,8 +334,8 @@ class AnsiParser:
                 return "\033[%s;2;%s;%s;%sm" % ((code, *rgb))
             if color.count(",") == 2:
                 colors = tuple(color.split(","))
-                if all(x.isdigit() and int(x) <= 255 for x in colors):
-                    return "\033[%s;2;%s;%s;%sm" % ((code, *colors))
+                if all(x.isdecimal() and int(x) <= 255 for x in colors):
+                    return "\033[%s;2;%s;%s;%sm" % ((code, *(int(x) for x in colors)))
 
         return None
 
