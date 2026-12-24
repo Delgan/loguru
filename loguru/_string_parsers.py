@@ -269,7 +269,7 @@ def parse_day(day: str) -> Optional[int]:
     day = day.strip().lower()
     if day in days:
         return days[day]
-    if day.startswith("w") and re.fullmatch(r"[0-9]+", day[1:]):
+    if day.startswith("w") and day[1:].isdigit():
         day = int(day[1:])
         if not 0 <= day < 7:
             raise ValueError("Invalid weekday value while parsing day (expected [0-6]): '%d'" % day)
