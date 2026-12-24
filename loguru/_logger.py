@@ -246,74 +246,6 @@ def _split_filename(co_filename):
     return file_name, splitext(file_name)[0]
 
 
-class Contextualizer:
-    def __init__(self, core, kwargs):
-        self._core = core
-        self._kwargs = kwargs
-        self._token = None
-
-    def __enter__(self):
-        with self._core.lock:
-            if self._token is not None:
-                raise RuntimeError("This contextualize() object is already in use")
-            new_context = {**context.get(), **self._kwargs}
-            self._token = context.set(new_context)
-
-    def __exit__(self, type_, value, traceback_):
-        with self._core.lock:
-            token, self._token = self._token, None
-            context.reset(token)
-
-    def __call__(self, function):
-        # A new instance is used for each call, so that concurrent calls do not share a token.
-        if iscoroutinefunction(function):
-
-            async def contextualize_wrapper(*args, **kwargs):
-                with Contextualizer(self._core, self._kwargs):
-                    return await function(*args, **kwargs)
-
-        elif isgeneratorfunction(function):
-
-            def contextualize_wrapper(*args, **kwargs):
-                with Contextualizer(self._core, self._kwargs):
-                    return (yield from function(*args, **kwargs))
-
-        elif isasyncgenfunction(function):
-            contextualizer = self
-
-            class AsyncGenContextualizeWrapper(AsyncGenerator):
-                def __init__(self, gen):
-                    self._gen = gen
-                    self._context = contextualizer._kwargs
-
-                # The context the generator left at its last step is restored at the next one.
-                async def asend(self, value):
-                    with Contextualizer(contextualizer._core, self._context):
-                        try:
-                            return await self._gen.asend(value)
-                        finally:
-                            self._context = context.get()
-
-                async def athrow(self, *args, **kwargs):
-                    with Contextualizer(contextualizer._core, self._context):
-                        try:
-                            return await self._gen.athrow(*args, **kwargs)
-                        finally:
-                            self._context = context.get()
-
-            def contextualize_wrapper(*args, **kwargs):
-                return AsyncGenContextualizeWrapper(function(*args, **kwargs))
-
-        else:
-
-            def contextualize_wrapper(*args, **kwargs):
-                with Contextualizer(self._core, self._kwargs):
-                    return function(*args, **kwargs)
-
-        functools.update_wrapper(contextualize_wrapper, function)
-        return contextualize_wrapper
-
-
 class Logger:
     """An object to dispatch logging messages to configured handlers.
 
@@ -1604,6 +1536,7 @@ class Logger:
         *options, extra = __self._options
         return Logger(__self._core, *options, {**extra, **kwargs})
 
+    @contextlib.contextmanager
     def contextualize(__self, **kwargs):  # noqa: N805
         """Bind attributes to the context-local ``extra`` dict while inside the ``with`` block.
 
@@ -1638,7 +1571,15 @@ class Logger:
         >>> logger.info("Done.")
         Done. | {}
         """
-        return Contextualizer(__self._core, kwargs)
+        with __self._core.lock:
+            new_context = {**context.get(), **kwargs}
+            token = context.set(new_context)
+
+        try:
+            yield
+        finally:
+            with __self._core.lock:
+                context.reset(token)
 
     def patch(self, patcher):
         """Attach a function to modify the record dict created by each logging call.
