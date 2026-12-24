@@ -6,6 +6,7 @@
 - Fix ``rotation`` strings such as ``"5 PM"`` or ``"12 am"`` being rejected with an "Invalid unit" error instead of being parsed as a time of day (`#1556 <https://github.com/Delgan/loguru/pull/1556>`_, thanks `@Branson404 <https://github.com/Branson404>`_).
 - Fix unsupported key/attribute access on unnumbered fields, such as ``"{.real}"`` or ``"{[0]}"``, when ``logger.opt(colors=True)`` (`#1560 <https://github.com/Delgan/loguru/pull/1560>`_, thanks `@Branson404 <https://github.com/Branson404>`_).
 - Fix colorized tracebacks duplicating characters of f-string source lines containing named Unicode escapes, such as ``"\N{DEGREE SIGN}"``, on Python 3.12+ (`#1577 <https://github.com/Delgan/loguru/pull/1577>`_, thanks `@tomaionescu <https://github.com/tomaionescu>`_).
+- Fix values of template strings being formatted a second time when the logging method is called with arguments, which could alter the message or raise an error. The arguments are no longer used to format a template string, but keyword arguments are still captured in ``extra`` (`#1588 <https://github.com/Delgan/loguru/issues/1588>`_, thanks `@alexmojaki <https://github.com/alexmojaki>`_).
 
 `0.8.0`_ (2026-11-11)
 =====================
