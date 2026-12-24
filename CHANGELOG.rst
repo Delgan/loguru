@@ -6,7 +6,7 @@
 - Fix ``rotation`` strings such as ``"5 PM"`` or ``"12 am"`` being rejected with an "Invalid unit" error instead of being parsed as a time of day (`#1556 <https://github.com/Delgan/loguru/pull/1556>`_, thanks `@Branson404 <https://github.com/Branson404>`_).
 - Fix unsupported key/attribute access on unnumbered fields, such as ``"{.real}"`` or ``"{[0]}"``, when ``logger.opt(colors=True)`` (`#1560 <https://github.com/Delgan/loguru/pull/1560>`_, thanks `@Branson404 <https://github.com/Branson404>`_).
 - Fix colorized tracebacks duplicating characters of f-string source lines containing named Unicode escapes, such as ``"\N{DEGREE SIGN}"``, on Python 3.12+ (`#1577 <https://github.com/Delgan/loguru/pull/1577>`_, thanks `@tomaionescu <https://github.com/tomaionescu>`_).
-- Fix ``logger.contextualize()`` having no effect when used as a decorator of a coroutine function, a generator function or an asynchronous generator function with Python 3.14 and earlier (`#1599 <https://github.com/Delgan/loguru/issues/1599>`_, thanks `@tomaionescu <https://github.com/tomaionescu>`_).
+- Fix ``logger.contextualize()`` having no effect when used as a decorator of a coroutine function, a generator function or an asynchronous generator function with Python 3.14 and earlier.
 
 `0.8.0`_ (2026-11-11)
 =====================
