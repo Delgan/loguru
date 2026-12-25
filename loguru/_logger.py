@@ -1976,7 +1976,7 @@ class Logger:
 
         Examples
         --------
-        >>> reg = r"(?P<lvl>[0-9]+): (?P<msg>.*)"    # If log format is "{level.no} - {message}"
+        >>> reg = r"(?P<lvl>[0-9]+) - (?P<msg>.*)"   # If log format is "{level.no} - {message}"
         >>> for e in logger.parse("file.log", reg):  # A file line could be "10 - A debug message"
         ...     print(e)                             # => {'lvl': '10', 'msg': 'A debug message'}
 
