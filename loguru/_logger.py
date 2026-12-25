@@ -2060,13 +2060,19 @@ class Logger:
                 yield from matches[:-1]
 
     @staticmethod
-    def _template_to_string(template):
+    def _template_to_string(template, escape_braces=False):
+        # If "escape_braces" is True, braces coming from interpolated values are doubled so that
+        # they are kept literally when the rendered string is later formatted with args/kwargs.
+        # Braces in the literal parts of the template are left untouched (still formattable).
 
         def item_to_string(item):
             if isinstance(item, templatelib.Interpolation):
                 if isinstance(item.value, templatelib.Template):
-                    return Logger._template_to_string(item.value)
-                return format(templatelib.convert(item.value, item.conversion), item.format_spec)
+                    return Logger._template_to_string(item.value, escape_braces)
+                value = format(templatelib.convert(item.value, item.conversion), item.format_spec)
+                if escape_braces:
+                    value = value.replace("{", "{{").replace("}", "}}")
+                return value
             return item
 
         return "".join(item_to_string(item) for item in template)
@@ -2157,8 +2163,10 @@ class Logger:
         else:
             exception = None
 
+        template = None
         if is_template(message):
-            message = self._template_to_string(message)
+            template = message
+            message = self._template_to_string(template)
 
         log_record = {
             "elapsed": elapsed,
@@ -2191,6 +2199,11 @@ class Logger:
                     "argument while logger has been configured with '.opt(record=True)'"
                 )
             kwargs.update(record=log_record)
+
+        if template is not None and (args or kwargs):
+            # Only placeholders written in the template literal parts must be formatted, braces
+            # coming from interpolated values must be preserved as-is.
+            message = self._template_to_string(template, escape_braces=True)
 
         if colors:
             if args or kwargs:
