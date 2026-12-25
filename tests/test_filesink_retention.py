@@ -181,6 +181,44 @@ def test_manage_formatted_files(freeze_time, tmp_path):
         assert not f3.exists()
 
 
+@pytest.mark.parametrize(
+    "filename",
+    ["{time:YYYY/MM/DD}.log", "{time:YYYY/MM}/{time:DD}.log", "{time:%Y/%m/%d}.log"],
+)
+def test_manage_formatted_files_with_directories(tmp_path, filename):
+    old_file = tmp_path / "2018/01/02.log"
+    old_file.parent.mkdir(parents=True)
+    old_file.touch()
+
+    other_file = tmp_path / "2018/file.log"
+    other_file.touch()
+
+    i = logger.add(tmp_path / filename, retention=0, catch=False)
+    logger.debug("test")
+    logger.remove(i)
+
+    assert [f for f in tmp_path.rglob("*") if f.is_file()] == [other_file]
+
+
+@pytest.mark.parametrize(
+    ("filename", "old", "other"),
+    [
+        ("logs{time:/YYYY/MM}.log", "logs/2018/01.log", "logs-other/2018/01.log"),
+        ("{time:YYYY/}app.log", "2018/app.log", "2018/webapp.log"),
+    ],
+)
+def test_manage_formatted_files_with_outer_slash(tmp_path, filename, old, other):
+    for file in (old, other):
+        (tmp_path / file).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / file).touch()
+
+    i = logger.add("%s/%s" % (tmp_path, filename), retention=0, catch=False)
+    logger.debug("test")
+    logger.remove(i)
+
+    assert [f for f in tmp_path.rglob("*") if f.is_file()] == [tmp_path / other]
+
+
 @pytest.mark.skipif(os.name == "nt", reason="Windows does not support '*' in filename")
 def test_date_with_dot_after_extension(tmp_path):
     file = tmp_path / "file.{time:YYYY.MM}_log"
