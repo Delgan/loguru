@@ -48,6 +48,15 @@ def test_log_formatters(format, validator, writer, use_log_function):
     assert validator(result)
 
 
+def test_module_name_with_multiple_dots(writer):
+    logger.add(writer, format="{file} {module} {message}")
+
+    code = compile("logger.debug('Message')", os.path.join("dir", "script.v2.py"), "exec")
+    exec(code, {"logger": logger})
+
+    assert writer.read() == "script.v2.py script.v2 Message\n"
+
+
 @pytest.mark.parametrize(
     ("format", "validator"),
     [
@@ -244,6 +253,16 @@ def test_missing_named_field_during_formatting(writer, colors):
         logger.opt(colors=colors).info("Foo {bar}", baz=123)
 
     assert isinstance(e.value.__cause__, KeyError)
+
+
+@pytest.mark.parametrize("colors", [True, False])
+def test_missing_attribute_during_formatting(writer, colors):
+    logger.add(writer)
+
+    with pytest.raises(ValueError, match=r"^The logging message could not be formatted") as e:
+        logger.opt(colors=colors).info("Foo {.bar}", 123)
+
+    assert isinstance(e.value.__cause__, AttributeError)
 
 
 @pytest.mark.parametrize("colors", [True, False])
