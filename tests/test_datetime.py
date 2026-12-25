@@ -327,9 +327,32 @@ def test_freezegun_mocking(writer):
 
 
 @pytest.mark.parametrize(
-    "time_format", ["ss.SSSSSSS", "SS.SSSSSSSS.SS", "HH:mm:ss.SSSSSSSSS", "SSSSSSSSSS"]
+    "time_format",
+    [
+        "ss.SSSSSSS",
+        "SS.SSSSSSSS.SS",
+        "HH:mm:ss.SSSSSSSSS",
+        "SSSSSSSSSS",
+        "[SSSSSSS] SSSSSSS",
+    ],
 )
 def test_invalid_time_format(writer, time_format):
     logger.add(writer, format="{time:%s} {message}" % time_format, catch=False)
     with pytest.raises(ValueError, match="Invalid time format"):
         logger.info("Test")
+
+
+@pytest.mark.parametrize(
+    ("time_format", "expected"),
+    [
+        ("[SSSSSSS]", "SSSSSSS"),
+        ("YYYY-MM-DD [SSSSSSSSS]", "2020-01-02 SSSSSSSSS"),
+        ("[SSSSSSS].SSS", "SSSSSSS.123"),
+    ],
+)
+def test_escaped_long_s_time_format(writer, freeze_time, time_format, expected):
+    with freeze_time("2020-01-02 03:04:05.123456"):
+        logger.add(writer, format="{time:%s}" % time_format, catch=False)
+        logger.info("Test")
+
+    assert writer.read() == expected + "\n"
