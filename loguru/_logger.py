@@ -451,8 +451,9 @@ class Logger:
 
         Note that while calling a logging method, the keyword arguments (if any) are automatically
         added to the ``extra`` dict for convenient contextualization (in addition to being used for
-        formatting). Also, if the base message is a template string (Python 3.14+), it will first be
-        converted to a regular string.
+        formatting). Also, if the base message is a template string (Python 3.14+), it will be
+        converted to a regular string. In such case, the arguments are not used for formatting since
+        the values are already interpolated, but the keyword arguments are still added to ``extra``.
 
         .. _levels:
 
@@ -1239,7 +1240,7 @@ class Logger:
             re-raised.
         message : |str|, optional
             The message that will be automatically logged if an exception occurs. Note that it will
-            be formatted with the ``record`` attribute.
+            be formatted with the ``record`` attribute (unless it is a template string).
 
         Returns
         -------
@@ -1425,7 +1426,7 @@ class Logger:
             otherwise the exception information is retrieved from |sys.exc_info|.
         record : |bool|, optional
             If ``True``, the record dict contextualizing the logging call can be used to format the
-            message by using ``{record[key]}`` in the log message.
+            message by using ``{record[key]}`` in the log message (unless it is a template string).
         lazy : |bool|, optional
             If ``True``, the logging call attribute to format the message should be functions which
             will be called only if the level is high enough. This can be used to avoid expensive
@@ -1438,7 +1439,8 @@ class Logger:
             as is.
         capture : |bool|, optional
             If ``False``, the ``**kwargs`` of logged message will not automatically populate
-            the ``extra`` dict (although they are still used for formatting).
+            the ``extra`` dict (although they are still used for formatting, unless the message is a
+            template string).
         depth : |int|, optional
             Specify which stacktrace should be used to contextualize the logged message. This is
             useful while using the logger from inside a wrapped function to retrieve worthwhile
@@ -2157,7 +2159,9 @@ class Logger:
         else:
             exception = None
 
-        if is_template(message):
+        from_template = is_template(message)
+
+        if from_template:
             message = self._template_to_string(message)
 
         log_record = {
@@ -2192,13 +2196,16 @@ class Logger:
                 )
             kwargs.update(record=log_record)
 
+        # Values of a template string are already interpolated, they must not be formatted again.
+        should_format = (args or kwargs) and not from_template
+
         if colors:
-            if args or kwargs:
+            if should_format:
                 colored_message = Colorizer.prepare_message(message, args, kwargs)
             else:
                 colored_message = Colorizer.prepare_simple_message(str(message))
             log_record["message"] = colored_message.stripped
-        elif args or kwargs:
+        elif should_format:
             colored_message = None
             try:
                 log_record["message"] = message.format(*args, **kwargs)
