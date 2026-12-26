@@ -1,6 +1,9 @@
+import datetime
 import json
 import re
 import sys
+
+import pytest
 
 from loguru import logger
 
@@ -141,3 +144,25 @@ def test_serialize_not_serializable():
     logger.bind(not_serializable=not_serializable).debug("Test")
     assert sink.dict["extra"]["not_serializable"] == not_serializable
     assert bool(sink.json["record"]["extra"]["not_serializable"])
+
+
+@pytest.mark.parametrize(
+    ("key", "expected"),
+    [
+        ((1, 2), "(1, 2)"),
+        (datetime.date(2026, 1, 1), "2026-01-01"),
+        (b"abc", "b'abc'"),
+    ],
+)
+def test_serialize_not_serializable_key(key, expected):
+    sink = JsonSink()
+    logger.add(sink, format="{message}", catch=False, serialize=True)
+    data = {key: 1, "nested": [{key: 2}], 3: None, None: True}
+    logger.bind(data=data).debug("Test")
+    assert sink.dict["extra"]["data"] == data
+    assert sink.json["record"]["extra"]["data"] == {
+        expected: 1,
+        "nested": [{expected: 2}],
+        "3": None,
+        "null": True,
+    }

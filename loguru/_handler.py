@@ -308,7 +308,27 @@ class Handler:
             },
         }
 
-        return json.dumps(serializable, default=str, ensure_ascii=False) + "\n"
+        try:
+            serialized = json.dumps(serializable, default=str, ensure_ascii=False)
+        except TypeError:
+            # The "default" function is not called for the keys of dictionaries.
+            serializable = Handler._stringify_keys(serializable)
+            serialized = json.dumps(serializable, default=str, ensure_ascii=False)
+
+        return serialized + "\n"
+
+    @staticmethod
+    def _stringify_keys(value):
+        valid_types = (str, int, float, type(None))
+
+        if isinstance(value, dict):
+            return {
+                key if isinstance(key, valid_types) else str(key): Handler._stringify_keys(item)
+                for key, item in value.items()
+            }
+        if isinstance(value, (list, tuple)):
+            return [Handler._stringify_keys(item) for item in value]
+        return value
 
     def _queued_writer(self):
         message = None
