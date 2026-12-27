@@ -1,8 +1,10 @@
+import asyncio
+import concurrent.futures
 import inspect
 import logging
 import weakref
 
-from ._asyncio_loop import get_running_loop, get_task_loop
+from ._asyncio_loop import get_running_loop
 
 
 class StreamSink:
@@ -137,7 +139,7 @@ class AsyncSink:
         self._function = function
         self._loop = loop
         self._error_interceptor = error_interceptor
-        self._tasks = weakref.WeakSet()
+        self._tasks = weakref.WeakKeyDictionary()
 
     def write(self, message):
         """Asynchronously write a message.
@@ -148,12 +150,24 @@ class AsyncSink:
             The message to write.
         """
         try:
-            loop = self._loop or get_running_loop()
+            running_loop = get_running_loop()
         except RuntimeError:
+            running_loop = None
+
+        loop = self._loop or running_loop
+        if loop is None:
             return
 
         coroutine = self._function(message)
-        task = loop.create_task(coroutine)
+
+        try:
+            if loop is running_loop:
+                task = loop.create_task(coroutine)
+            else:
+                task = asyncio.run_coroutine_threadsafe(coroutine, loop)
+        except RuntimeError:
+            coroutine.close()
+            return
 
         def check_exception(future):
             if future.cancelled() or future.exception() is None:
@@ -163,7 +177,7 @@ class AsyncSink:
             self._error_interceptor.print(message.record, exception=future.exception())
 
         task.add_done_callback(check_exception)
-        self._tasks.add(task)
+        self._tasks[task] = loop
 
     def stop(self):
         """Cancel all pending tasks."""
@@ -183,19 +197,23 @@ class AsyncSink:
         # happens to be the handler lock). However, the tasks must not be awaited while the lock is
         # acquired as this could lead to a deadlock. Therefore, we first need to collect the tasks
         # to complete, then return them so that they can be awaited outside of the lock.
-        return [self._complete_task(task) for task in self._tasks]
+        return [self._complete_task(task, loop) for task, loop in self._tasks.items()]
 
-    async def _complete_task(self, task):
+    async def _complete_task(self, task, target_loop):
         """Complete a single task.
 
         Parameters
         ----------
         task
-            The task to complete.
+            The task or future to complete.
+        target_loop
+            The event loop on which ``task`` was scheduled.
         """
         loop = get_running_loop()
-        if get_task_loop(task) is not loop:
+        if target_loop is not loop:
             return
+        if isinstance(task, concurrent.futures.Future):
+            task = asyncio.wrap_future(task)
         try:
             await task
         except Exception:
@@ -208,7 +226,7 @@ class AsyncSink:
 
     def __setstate__(self, state):
         self.__dict__.update(state)
-        self._tasks = weakref.WeakSet()
+        self._tasks = weakref.WeakKeyDictionary()
 
 
 class CallableSink:
