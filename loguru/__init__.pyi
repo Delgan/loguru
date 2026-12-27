@@ -137,7 +137,10 @@ FilterDict = Dict[Optional[str], Union[str, int, bool]]
 FilterFunction = Callable[[Record], bool]
 FormatFunction = Callable[[Record], str]
 PatcherFunction = Callable[[Record], None]
-RotationFunction = Callable[[Message, TextIO], bool]
+RotationFunction = Union[
+    Callable[[Message, TextIO], bool],
+    Callable[[Message, TextIO, datetime], bool],
+]
 _RotationCondition = Union[str, float, Decimal, time, timedelta, RotationFunction]
 RetentionFunction = Callable[[List[str]], None]
 CompressionFunction = Callable[[str], None]

@@ -5,6 +5,7 @@ import os
 import pathlib
 import tempfile
 import time
+from functools import partial
 from unittest.mock import Mock
 
 import pytest
@@ -922,6 +923,139 @@ def test_function_rotation(freeze_time, tmp_path):
                 ("test_2019-01-01_00-00-00_000000.log", "b\nc\n"),
             ],
         )
+
+
+def test_function_rotation_with_creation_time(freeze_time, tmp_path):
+    observed = []
+
+    def should_rotate(message, file, creation_time):
+        observed.append(creation_time)
+        return message.record["time"] - creation_time >= datetime.timedelta(hours=1)
+
+    with freeze_time("2020-01-01 10:00:00") as frozen:
+        logger.add(
+            tmp_path / "test_{time}.log",
+            rotation=should_rotate,
+            format="{message}",
+            catch=False,
+        )
+        logger.debug("a")
+        frozen.tick(delta=datetime.timedelta(minutes=30))
+        logger.debug("b")
+        frozen.tick(delta=datetime.timedelta(minutes=30))
+        logger.debug("c")
+        frozen.tick(delta=datetime.timedelta(minutes=15))
+        logger.debug("d")
+
+    assert len(observed) == 4
+    assert all(isinstance(dt, datetime.datetime) and dt.tzinfo is not None for dt in observed)
+    assert observed[0] == observed[1] == observed[2]
+    assert observed[3] == observed[0] + datetime.timedelta(hours=1)
+
+    check_dir(
+        tmp_path,
+        files=[
+            ("test_2020-01-01_10-00-00_000000.log", "a\nb\n"),
+            ("test_2020-01-01_11-00-00_000000.log", "c\nd\n"),
+        ],
+    )
+
+
+def test_function_rotation_creation_time_timezone(freeze_time, tmp_path):
+    captured = []
+
+    def should_rotate(message, file, creation_time):
+        captured.append((message.record["time"], creation_time))
+        return False
+
+    with freeze_time("2020-01-01 12:00:00", timezone=("EST", -18000)) as frozen:
+        logger.add(tmp_path / "file.log", rotation=should_rotate, format="{message}", catch=False)
+        frozen.tick(delta=datetime.timedelta(minutes=10))
+        logger.debug("hello")
+
+    assert len(captured) == 1
+    record_time, creation_time = captured[0]
+    assert creation_time.tzinfo == record_time.tzinfo
+    assert creation_time.replace(tzinfo=None) == datetime.datetime(2020, 1, 1, 12, 0, 0)
+    assert record_time - creation_time == datetime.timedelta(minutes=10)
+
+
+def test_function_rotation_callable_variants_with_creation_time(freeze_time, tmp_path):
+    seen = []
+
+    def with_default(message, file, creation_time=None):
+        seen.append(("default", creation_time))
+        return False
+
+    class BoundRotator:
+        def should_rotate(self, message, file, creation_time):
+            seen.append(("bound", creation_time))
+            return False
+
+    class CallableRotator:
+        def __call__(self, message, file, creation_time):
+            seen.append(("callable", creation_time))
+            return False
+
+    def with_extra(message, file, creation_time, *, label):
+        seen.append((label, creation_time))
+        return False
+
+    variants = [
+        with_default,
+        lambda message, file, creation_time: seen.append(("lambda", creation_time)) or False,
+        BoundRotator().should_rotate,
+        CallableRotator(),
+        partial(with_extra, label="partial"),
+    ]
+
+    with freeze_time("2020-01-01 08:00:00"):
+        logger.add(
+            tmp_path / "file.log",
+            rotation=["100 MB", *variants],
+            format="{message}",
+            catch=False,
+        )
+        logger.debug("msg")
+
+    assert [name for name, _ in seen] == ["default", "lambda", "bound", "callable", "partial"]
+    assert all(isinstance(dt, datetime.datetime) for _, dt in seen)
+    assert len({dt for _, dt in seen}) == 1
+
+
+def test_function_rotation_two_args_backward_compatibility(freeze_time, tmp_path):
+    arg_counts = []
+
+    def two_args(message, file):
+        arg_counts.append(("two_args", 2))
+        return False
+
+    def var_args(*args):
+        arg_counts.append(("var_args", len(args)))
+        return False
+
+    class TwoArgRotator:
+        def should_rotate(self, message, file):
+            arg_counts.append(("method", 2))
+            return False
+
+    with freeze_time("2020-01-01 08:00:00"):
+        logger.add(
+            tmp_path / "file.log",
+            rotation=[
+                two_args,
+                lambda message, file: arg_counts.append(("lambda", 2)) or False,
+                var_args,
+                TwoArgRotator().should_rotate,
+            ],
+            format="{message}",
+            catch=False,
+        )
+        logger.debug("msg")
+
+    assert arg_counts == [("two_args", 2), ("lambda", 2), ("var_args", 2), ("method", 2)]
+    assert not hasattr(loguru, "get_ctime")
+    assert "get_ctime" not in loguru.__all__
 
 
 @pytest.mark.parametrize("delay", [False, True])

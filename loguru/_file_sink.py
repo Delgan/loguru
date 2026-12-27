@@ -1,6 +1,7 @@
 import datetime
 import decimal
 import glob
+import inspect
 import numbers
 import os
 import shutil
@@ -206,6 +207,35 @@ class Rotation:
                 if rotation(message, file):
                     should_rotate = True
             return should_rotate
+
+    class RotationWrapper:
+        def __init__(self, func):
+            self._func = func
+            self._last_file = None
+
+        def __call__(self, message, file):
+            filepath = os.path.realpath(file.name)
+            creation_time = get_ctime(filepath)
+            if file is not self._last_file:
+                set_ctime(filepath, creation_time)
+                self._last_file = file
+            creation_datetime = datetime.datetime.fromtimestamp(
+                creation_time, tz=datetime.timezone.utc
+            ).astimezone(message.record["time"].tzinfo)
+            return self._func(message, file, creation_datetime)
+
+    @staticmethod
+    def accepts_creation_time(func):
+        try:
+            signature = inspect.signature(func)
+        except (ValueError, TypeError):
+            return False
+        positional = [
+            param
+            for param in signature.parameters.values()
+            if param.kind in (param.POSITIONAL_ONLY, param.POSITIONAL_OR_KEYWORD)
+        ]
+        return len(positional) >= 3
 
 
 class FileSink:
@@ -436,6 +466,8 @@ class FileSink:
             step_forward = partial(Rotation.forward_interval, interval=rotation)
             return Rotation.RotationTime(step_forward, interval=rotation)
         if callable(rotation):
+            if Rotation.accepts_creation_time(rotation):
+                return Rotation.RotationWrapper(rotation)
             return rotation
         raise TypeError("Cannot infer rotation for objects of type: '%s'" % type(rotation).__name__)
 
