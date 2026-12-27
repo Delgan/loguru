@@ -95,6 +95,13 @@ class StandardSink:
         if exc:
             record.exc_text = "\n"
 
+        # The record is created when the message is handled, which can be much later than the time
+        # at which it was logged if "enqueue=True".
+        created = raw_record["time"].timestamp()
+        record.relativeCreated += (created - record.created) * 1000
+        record.created = created
+        record.msecs = float(raw_record["time"].microsecond // 1000)
+
         record.levelname = raw_record["level"].name
 
         record.thread = raw_record["thread"].id
