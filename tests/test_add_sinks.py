@@ -170,6 +170,17 @@ def test_file_sink_default_encoding(tmp_path):
     assert file.read_text("utf8") == "天\n"
 
 
+def test_file_sink_unknown_field(tmp_path):
+    with pytest.raises(KeyError, match=r"Unknown field 'demo' in file path.*literal braces"):
+        logger.add(tmp_path / "{demo}" / "test.log")
+
+
+def test_file_sink_literal_braces(tmp_path, freeze_time):
+    with freeze_time("2020-01-01"):
+        log(tmp_path / "{{demo}}" / "test_{time:YYYY}.log")
+    assert (tmp_path / "{demo}" / "test_2020.log").read_text() == expected
+
+
 def test_disabled_logger_in_sink(sink_with_logger):
     sink = sink_with_logger(logger)
     logger.disable("tests.conftest")

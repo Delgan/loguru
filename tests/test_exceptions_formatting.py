@@ -265,6 +265,7 @@ def test_exception_others(filename):
         ("grouped_max_length_nested", (3, 11)),
         ("grouped_max_depth", (3, 11)),
         ("f_string", (3, 12)),  # Available since 3.6 but in 3.12 the lexer for f-string changed.
+        ("f_string_named_unicode", (3, 12)),
         ("t_string", (3, 14)),
     ],
 )
@@ -292,6 +293,23 @@ def test_group_exception_using_backport(writer):
         logger.exception("")
 
     assert writer.read().strip().startswith("+ Exception Group Traceback (most recent call last):")
+
+
+@pytest.mark.parametrize("colorize", [True, False])
+@pytest.mark.parametrize("comment", ["# Encoding: gzip", "# Encoding: latin-1, \xe9"])
+def test_source_line_looking_like_encoding_declaration(writer, tmp_path, comment, colorize):
+    file = tmp_path / "test.py"
+    file.write_text("\n\n%s\n" % comment, encoding="utf-8")
+    code = compile("\n\n1 / 0\n", str(file), "exec")
+
+    logger.add(writer, backtrace=False, diagnose=True, colorize=colorize, format="", catch=False)
+
+    try:
+        exec(code)
+    except ZeroDivisionError:
+        logger.exception("")
+
+    assert comment in writer.read()
 
 
 def test_invalid_format_exception_only_no_output(writer, monkeypatch):

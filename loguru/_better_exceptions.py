@@ -79,8 +79,10 @@ class SyntaxHighlighter:
 
             if type_ in self._string_middles:
                 # When an f-string contains "{{" or "}}", they appear as "{" or "}" in the "string"
-                # attribute of the token. However, they do not count in the column position.
-                end_column += string.count("{") + string.count("}")
+                # attribute of the token. However, they do not count in the column position. The
+                # braces of named Unicode escapes (e.g. "\N{BULLET}") must not be counted.
+                named_escapes = re.findall(r"\\N\{[^{}]*\}", string)
+                end_column += string.count("{") + string.count("}") - 2 * len(named_escapes)
 
             if type_ == tokenize.NAME:
                 if string in self._constants:
@@ -109,9 +111,8 @@ class SyntaxHighlighter:
                 source = source[column:]
                 row, column = start_row, 0
 
-            if type_ != tokenize.ENCODING:
-                output += line[column:start_column]
-                output += color.format(line[start_column:end_column])
+            output += line[column:start_column]
+            output += color.format(line[start_column:end_column])
 
             column = end_column
 
@@ -122,11 +123,12 @@ class SyntaxHighlighter:
     @staticmethod
     def tokenize(source):
         # Worth reading: https://www.asmeurer.com/brown-water-python/
-        source = source.encode("utf-8")
-        source = io.BytesIO(source)
+        # The source is tokenized as text because bytes starting with a comment such as
+        # "# Encoding: gzip" would be mistaken for an encoding declaration.
+        source = io.StringIO(source)
 
         try:
-            yield from tokenize.tokenize(source.readline)
+            yield from tokenize.generate_tokens(source.readline)
         except tokenize.TokenError:
             return
 
@@ -277,7 +279,7 @@ class ExceptionFormatter:
         pending = None
         is_attribute = False
         is_valid_value = False
-        is_assignment = True
+        is_assignment = False
 
         for token in self._syntax_highlighter.tokenize(source):
             type_, string, (_, col), *_ = token
@@ -458,10 +460,7 @@ class ExceptionFormatter:
             )
             return
 
-        try:
-            traceback_limit = sys.tracebacklimit
-        except AttributeError:
-            traceback_limit = None
+        traceback_limit = getattr(sys, "tracebacklimit", None)
 
         frames, final_source = self._extract_frames(
             exc_traceback, is_first, limit=traceback_limit, from_decorator=from_decorator

@@ -1,4 +1,5 @@
 import datetime
+import time
 
 import pytest
 
@@ -34,6 +35,11 @@ def test_parse_size(size, expected):
     assert _string_parsers.parse_size(size) == expected
 
 
+@pytest.mark.parametrize("size", ["1 iB", "100iB", "100ib", "100IB"])
+def test_parse_size_rejects_standalone_binary_prefix(size):
+    assert _string_parsers.parse_size(size) is None
+
+
 @pytest.mark.parametrize(
     ("aliases", "expected"),
     [
@@ -56,6 +62,22 @@ def test_parse_duration_units(aliases, expected):
 def test_parse_duration_multiple_units():
     duration = datetime.timedelta(hours=1, minutes=49, seconds=30)
     assert _string_parsers.parse_duration("+1.5 H, 2e1 MIN-30s") == duration
+
+
+def test_parse_duration_pathological_pattern():
+    start = time.perf_counter()
+    result = _string_parsers.parse_duration("1" + "e" * 200000 + "!")
+    end = time.perf_counter()
+    assert result is None
+    assert end - start < 1.0
+
+
+def test_parse_duration_long_value_run():
+    start = time.perf_counter()
+    result = _string_parsers.parse_duration("1" * 30000)
+    end = time.perf_counter()
+    assert result is None
+    assert end - start < 1.0
 
 
 @pytest.mark.parametrize(
@@ -89,6 +111,14 @@ def test_parse_frequency(frequency, start, expected):
 def test_parse_day(day, expected):
     assert _string_parsers.parse_day(day) == expected
     assert _string_parsers.parse_day("W%d" % expected) == expected
+
+
+@pytest.mark.parametrize(
+    ("day", "expected"),
+    [("w\u00b2", None), ("w\u0966", 0), ("w\u0967", 1)],
+)
+def test_parse_day_non_ascii_digits(day, expected):
+    assert _string_parsers.parse_day(day) == expected
 
 
 @pytest.mark.parametrize(

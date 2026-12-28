@@ -1,0 +1,23 @@
+
+[33m[1mTraceback (most recent call last):[0m
+
+  File "[32mtests/exceptions/source/modern/[0m[32m[1mf_string_named_unicode.py[0m", line [33m27[0m, in [35m<module>[0m
+    [1mnamed_escapes[0m[1m([0m[1m)[0m
+    [36m└ [0m[36m[1m<function named_escapes at 0xDEADBEEF>[0m
+
+  File "[32mtests/exceptions/source/modern/[0m[32m[1mf_string_named_unicode.py[0m", line [33m11[0m, in [35mnamed_escapes[0m
+    [36mf"[0m[36m\N{BULLET}[0m[36m"[0m [35m[1m+[0m [36mf"[0m[36m\N{DEGREE SIGN}[0m[36m\N{BULLET}[0m[36m"[0m [35m[1m+[0m [36mf"[0m[36m{{[0m[36m \N{BULLET}[0m[36m }}[0m[36m"[0m [35m[1mand[0m [1mliteral_backslashes[0m[1m([0m[1m)[0m
+    [36m                                                                       └ [0m[36m[1m<function literal_backslashes at 0xDEADBEEF>[0m
+
+  File "[32mtests/exceptions/source/modern/[0m[32m[1mf_string_named_unicode.py[0m", line [33m15[0m, in [35mliteral_backslashes[0m
+    [36mrf"[0m[36m\N{{[0m[36mBULLET}}[0m[36m"[0m [35m[1m+[0m [36mf"[0m[36m\\N{{[0m[36mBULLET}}[0m[36m"[0m [35m[1m+[0m [36mf"[0m[36m\\\N{BULLET}[0m[36m"[0m [35m[1mand[0m [1munclosed_escape[0m[1m([0m[1m)[0m
+    [36m                                                          └ [0m[36m[1m<function unclosed_escape at 0xDEADBEEF>[0m
+
+  File "[32mtests/exceptions/source/modern/[0m[32m[1mf_string_named_unicode.py[0m", line [33m19[0m, in [35munclosed_escape[0m
+    [36mrf"[0m[36m\N{{[0m[36m"[0m [35m[1m+[0m [36mf"[0m[36m\\N{{[0m[36m"[0m [35m[1mand[0m [1mdivide_by_zero[0m[1m([0m[1m)[0m
+    [36m                        └ [0m[36m[1m<function divide_by_zero at 0xDEADBEEF>[0m
+
+  File "[32mtests/exceptions/source/modern/[0m[32m[1mf_string_named_unicode.py[0m", line [33m23[0m, in [35mdivide_by_zero[0m
+    [36mf"[0m[36m\N{BULLET}[0m[36m [0m[1m{[0m[34m[1m1[0m [35m[1m/[0m [34m[1m0[0m[1m}[0m[36m"[0m
+
+[31m[1mZeroDivisionError[0m:[1m division by zero[0m
