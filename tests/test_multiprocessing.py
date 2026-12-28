@@ -631,3 +631,76 @@ def test_complete_from_multiple_child_processes(capsys, fork_context):
 
     out, err = capsys.readouterr()
     assert out == err == ""
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows does not support forking")
+@pytest.mark.skipif(sys.version_info < (3, 7), reason="No 'os.register_at_fork()' function")
+def test_no_deadlock_if_fork_while_enqueue_waits_for_writer(fork_context):
+    # With "enqueue=True", the handler lock is held while the message is put into the queue, which
+    # can block until the writer thread makes room (when the queue is full). A fork happening at
+    # this moment must not take the lock used by the writer thread before the handler lock,
+    # otherwise the three threads deadlock. Each handler is checked in turn so that the arbitrary
+    # order in which the locks are stored can't hide the problem.
+    num = 10
+    timeout = 5
+
+    busy = [threading.Event() for _ in range(num)]
+    go = [threading.Event() for _ in range(num)]
+    pinged = [threading.Event() for _ in range(num)]
+    holding = [threading.Event() for _ in range(num)]
+    timed_out = []
+
+    class WaitForWriter:
+        # Pickled by "queue.put()" while the handler lock is held, it simulates a full queue.
+        def __init__(self, index):
+            self.index = index
+
+        def __reduce__(self):
+            holding[self.index].set()
+            if not pinged[self.index].wait(timeout):
+                timed_out.append(self.index)
+            return (str, ("",))
+
+    def sink(message):
+        index, text = message.record["extra"]["index"], message.record["message"]
+        if text == "Busy":
+            busy[index].set()
+            go[index].wait(timeout)
+        elif text == "Ping":
+            pinged[index].set()
+
+    for i in range(num):
+        logger.add(
+            sink,
+            context=fork_context,
+            enqueue=True,
+            catch=False,
+            filter=lambda r, i=i: r["extra"]["index"] == i,
+        )
+
+    for i in range(num):
+        logger.bind(index=i).info("Busy")
+        logger.bind(index=i).info("Ping")
+        assert busy[i].wait(timeout)
+
+        thread = threading.Thread(
+            target=logger.bind(index=i, wait=WaitForWriter(i)).info, args=("Hold",)
+        )
+        thread.start()
+        assert holding[i].wait(timeout)
+
+        process = fork_context.Process(target=lambda: None)
+        forking = threading.Thread(target=process.start)
+        forking.start()
+
+        time.sleep(0.05)
+        go[i].set()
+
+        forking.join()
+        thread.join()
+        process.join(timeout)
+
+        assert process.exitcode == 0
+        assert timed_out == []
+
+    logger.remove()
