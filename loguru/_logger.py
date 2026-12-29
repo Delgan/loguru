@@ -148,7 +148,7 @@ class Level(NamedTuple):
 
 start_time = aware_now()
 
-context = ContextVar("loguru_context", default={})
+context = ContextVar("loguru_context")
 
 
 class Core:
@@ -286,7 +286,7 @@ class Logger:
         enqueue=_defaults.LOGURU_ENQUEUE,
         context=_defaults.LOGURU_CONTEXT,
         catch=_defaults.LOGURU_CATCH,
-        **kwargs
+        **kwargs,
     ):
         r"""Add a handler sending log messages to a sink adequately configured.
 
@@ -1201,7 +1201,7 @@ class Logger:
         default=None,
         message="An error has been caught in function '{record[function]}', "
         "process '{record[process].name}' ({record[process].id}), "
-        "thread '{record[thread].name}' ({record[thread].id}):"
+        "thread '{record[thread].name}' ({record[thread].id}):",
     ):
         """Return a decorator to automatically log possibly caught error in wrapped function.
 
@@ -1405,7 +1405,7 @@ class Logger:
         raw=False,
         capture=True,
         depth=0,
-        ansi=False
+        ansi=False,
     ):
         r"""Parametrize a logging call to slightly change generated log message.
 
@@ -1567,7 +1567,7 @@ class Logger:
         Done. | {}
         """
         with __self._core.lock:
-            new_context = {**context.get(), **kwargs}
+            new_context = {**context.get({}), **kwargs}
             token = context.set(new_context)
 
         try:
@@ -2158,7 +2158,7 @@ class Logger:
         log_record = {
             "elapsed": elapsed,
             "exception": exception,
-            "extra": {**core.extra, **context.get(), **extra},
+            "extra": {**core.extra, **context.get({}), **extra},
             "file": RecordFile(file_name, co_filename),
             "function": co_name,
             "level": RecordLevel(level_name, level_no, level_icon),
