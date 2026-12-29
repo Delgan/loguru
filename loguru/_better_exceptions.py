@@ -281,12 +281,23 @@ class ExceptionFormatter:
         is_valid_value = False
         is_assignment = False
 
-        for token in self._syntax_highlighter.tokenize(source):
+        tokens = list(self._syntax_highlighter.tokenize(source))
+
+        for index, token in enumerate(tokens):
             type_, string, (_, col), *_ = token
 
             if pending is not None:
-                # Keyword arguments are ignored
-                if type_ != tokenize.OP or string != "=" or is_assignment:
+                # Keyword arguments are ignored, but f-string debug specifiers like {x=}
+                # also use "=", and those values should still be shown.
+                is_debug_equals = False
+                if type_ == tokenize.OP and string == "=" and not is_assignment:
+                    next_token = tokens[index + 1] if index + 1 < len(tokens) else None
+                    is_debug_equals = (
+                        next_token is not None
+                        and next_token[0] == tokenize.OP
+                        and next_token[1] in ("}", ":", "!")
+                    )
+                if type_ != tokenize.OP or string != "=" or is_assignment or is_debug_equals:
                     yield pending
                 pending = None
 

@@ -312,6 +312,57 @@ def test_source_line_looking_like_encoding_declaration(writer, tmp_path, comment
     assert comment in writer.read()
 
 
+@pytest.mark.skipif(sys.version_info < (3, 12), reason="F-string expressions tokenized since 3.12")
+@pytest.mark.parametrize(
+    "expression",
+    [
+        'f"{x=}"',
+        'f"{x = }"',
+        'f"{x=!r}"',
+        'f"{x=:.1f}"',
+    ],
+)
+def test_diagnose_fstring_debug_specifier(writer, tmp_path, expression):
+    file = tmp_path / "test.py"
+    file.write_text("x = 7\nraise ValueError(%s)\n" % expression, encoding="utf-8")
+    code = compile(file.read_text(encoding="utf-8"), str(file), "exec")
+
+    logger.add(writer, backtrace=False, diagnose=True, colorize=False, format="", catch=False)
+
+    try:
+        exec(code)
+    except ValueError:
+        logger.exception("")
+
+    output = writer.read()
+    assert "└ 7" in output or "-> 7" in output
+
+
+@pytest.mark.skipif(sys.version_info < (3, 12), reason="F-string expressions tokenized since 3.12")
+def test_diagnose_fstring_keyword_argument_still_ignored(writer, tmp_path):
+    file = tmp_path / "test.py"
+    file.write_text(
+        "def foo(x):\n"
+        "    return x\n"
+        "x = 99\n"
+        "y = 0\n"
+        'raise ValueError(f"{foo(x=y)}")\n',
+        encoding="utf-8",
+    )
+    code = compile(file.read_text(encoding="utf-8"), str(file), "exec")
+
+    logger.add(writer, backtrace=False, diagnose=True, colorize=False, format="", catch=False)
+
+    try:
+        exec(code)
+    except ValueError:
+        logger.exception("")
+
+    output = writer.read()
+    assert "└ 0" in output or "-> 0" in output
+    assert "└ 99" not in output and "-> 99" not in output
+
+
 def test_invalid_format_exception_only_no_output(writer, monkeypatch):
     logger.add(writer, backtrace=True, diagnose=True, colorize=False, format="")
 
