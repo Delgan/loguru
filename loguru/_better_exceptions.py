@@ -18,7 +18,7 @@ if sys.version_info >= (3, 11):
 else:
     try:
         from exceptiongroup import BaseExceptionGroup
-    except ImportError:
+    except ImportError:  # pragma: no cover
 
         def is_exception_group(exc):
             return False

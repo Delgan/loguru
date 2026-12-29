@@ -5,7 +5,6 @@ import sys
 logger.remove()
 
 # We're truly only testing whether the tests succeed, we do not care about the formatting.
-# These should be regular Pytest test cases, but that is not possible because the syntax is not valid in Python 3.5.
 logger.add(lambda m: None, format="", diagnose=True, backtrace=True, colorize=True)
 
 def test_decorate_async_generator():

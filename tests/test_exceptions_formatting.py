@@ -247,9 +247,9 @@ def test_exception_others(filename):
 @pytest.mark.parametrize(
     ("filename", "minimum_python_version"),
     [
-        ("type_hints", (3, 6)),
-        ("exception_formatting_async_generator", (3, 6)),
-        ("exception_formatting_async_generator_throw", (3, 6)),
+        ("type_hints", (3, 7)),
+        ("exception_formatting_async_generator", (3, 7)),
+        ("exception_formatting_async_generator_throw", (3, 7)),
         ("decorate_async_generator", (3, 7)),
         ("positional_only_argument", (3, 8)),
         ("walrus_operator", (3, 8)),
@@ -279,9 +279,7 @@ def test_exception_modern(filename, minimum_python_version):
     compare_exception("modern", filename)
 
 
-@pytest.mark.skipif(
-    not (3, 7) <= sys.version_info < (3, 11), reason="No backport available or needed"
-)
+@pytest.mark.skipif(sys.version_info >= (3, 11), reason="No backport available or needed")
 def test_group_exception_using_backport(writer):
     from exceptiongroup import ExceptionGroup
 

@@ -6,46 +6,16 @@ import io
 import logging
 import multiprocessing
 import os
-import pathlib
 import sys
 import threading
 import time
 import traceback
 import warnings
-from typing import NamedTuple
 
 import freezegun
 import pytest
 
 import loguru
-
-if sys.version_info < (3, 5, 3):
-
-    def run(coro):
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
-        res = loop.run_until_complete(coro)
-        loop.close()
-        asyncio.set_event_loop(None)
-        return res
-
-    asyncio.run = run
-elif sys.version_info < (3, 7):
-
-    def run(coro):
-        loop = asyncio.new_event_loop()
-        res = loop.run_until_complete(coro)
-        loop.close()
-        asyncio.set_event_loop(None)
-        return res
-
-    asyncio.run = run
-
-if sys.version_info < (3, 6):
-
-    @pytest.fixture
-    def tmp_path(tmp_path):
-        return pathlib.Path(str(tmp_path))
 
 
 @contextlib.contextmanager
@@ -198,13 +168,10 @@ def freeze_time(monkeypatch):
     fakes = {
         "zone": "UTC",
         "offset": 0,
-        "include_tm_zone": True,
         "tm_gmtoff_override": None,
     }
 
     def fake_localtime(t=None):
-        fix_struct = os.name == "nt" and sys.version_info < (3, 6)
-
         struct_time_attributes = [
             ("tm_year", int),
             ("tm_mon", int),
@@ -218,14 +185,6 @@ def freeze_time(monkeypatch):
             ("tm_zone", str),
             ("tm_gmtoff", int),
         ]
-
-        if not fakes["include_tm_zone"]:
-            struct_time_attributes = struct_time_attributes[:-2]
-            struct_time = NamedTuple("struct_time", struct_time_attributes)._make
-        elif fix_struct:
-            struct_time = NamedTuple("struct_time", struct_time_attributes)._make
-        else:
-            struct_time = time.struct_time
 
         struct = freezegun_localtime(t)
         override = {"tm_zone": fakes["zone"], "tm_gmtoff": fakes["offset"]}
@@ -241,10 +200,10 @@ def freeze_time(monkeypatch):
                 value = getattr(struct, attribute)
             attributes.append(value)
 
-        return struct_time(attributes)
+        return time.struct_time(attributes)
 
     @contextlib.contextmanager
-    def freeze_time(date, timezone=("UTC", 0), *, include_tm_zone=True, tm_gmtoff_override=None):
+    def freeze_time(date, timezone=("UTC", 0), *, tm_gmtoff_override=None):
         # Freezegun does not behave very well with UTC and timezones, see spulec/freezegun#348.
         # In particular, "now(tz=utc)" does not return the converted datetime.
         # For this reason, we re-implement date parsing here to properly handle aware date using
@@ -277,7 +236,6 @@ def freeze_time(monkeypatch):
         with monkeypatch.context() as context:
             context.setitem(fakes, "zone", zone)
             context.setitem(fakes, "offset", offset)
-            context.setitem(fakes, "include_tm_zone", include_tm_zone)
             context.setitem(fakes, "tm_gmtoff_override", tm_gmtoff_override)
 
             context.setattr(loguru._file_sink, "get_ctime", ctimes.__getitem__)
