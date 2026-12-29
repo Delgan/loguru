@@ -87,7 +87,6 @@ def test_recursive_coroutine(capsys):
     assert sorted(out.splitlines()) == sorted("%d!" % i for i in range(1, 10))
 
 
-@pytest.mark.skipif(sys.version_info < (3, 5, 3), reason="Coroutine can't access running loop")
 def test_using_another_event_loop(capsys):
     async def worker():
         logger.debug("A message")
@@ -118,7 +117,6 @@ def test_run_multiple_different_loops(capsys):
     assert out == "Message 1\nMessage 2\n"
 
 
-@pytest.mark.skipif(sys.version_info < (3, 5, 3), reason="Coroutine can't access running loop")
 def test_run_multiple_same_loop(capsys):
     async def worker(i):
         logger.debug("Message {}", i)
@@ -179,7 +177,6 @@ def test_global_loop_not_used(capsys):
     assert out == ""
 
 
-@pytest.mark.skipif(sys.version_info < (3, 5, 3), reason="Coroutine can't access running loop")
 def test_complete_in_another_run(capsys):
     async def worker_1():
         logger.debug("A")
@@ -419,7 +416,6 @@ def test_exception_in_coroutine_during_complete_not_caught(capsys, caplog):
     assert str(exc_value) == "Oh no"
 
 
-@pytest.mark.skipif(sys.version_info < (3, 5, 3), reason="Coroutine can't access running loop")
 def test_enqueue_coroutine_loop(capsys):
     with new_event_loop_context() as loop:
         logger.add(async_writer, enqueue=True, loop=loop, format="{message}", catch=False)
@@ -475,7 +471,6 @@ def test_custom_complete_function(capsys):
     assert awaited
 
 
-@pytest.mark.skipif(sys.version_info < (3, 5, 3), reason="Coroutine can't access running loop")
 @pytest.mark.parametrize("loop_is_none", [True, False])
 def test_complete_from_another_loop(capsys, loop_is_none):
     with new_event_loop_context() as main_loop, new_event_loop_context() as second_loop:
@@ -668,7 +663,6 @@ def test_complete_with_sub_processes(capsys):
     assert writer.output == "Child\n"
 
 
-@pytest.mark.skipif(sys.version_info < (3, 5, 3), reason="Coroutine can't access running loop")
 def test_invalid_coroutine_sink_if_no_loop_with_enqueue():
     with pytest.raises(
         ValueError,

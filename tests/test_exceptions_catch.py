@@ -206,10 +206,7 @@ def test_no_exception(writer):
 
     logger.exception("No Error.")
 
-    assert writer.read() in (
-        "No Error.\nNoneType\n",
-        "No Error.\nNoneType: None\n",  # Old versions of Python 3.5
-    )
+    assert writer.read() == "No Error.\nNoneType: None\n"
 
 
 def test_exception_is_none():

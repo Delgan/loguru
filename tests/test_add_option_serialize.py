@@ -1,6 +1,5 @@
 import json
 import re
-import sys
 
 from loguru import logger
 
@@ -65,7 +64,7 @@ def test_serialize_exception_without_context():
 
     lines = sink.json["text"].splitlines()
     assert lines[0] == "No Error"
-    assert lines[-1] == "NoneType" if sys.version_info < (3, 5, 3) else "NoneType: None"
+    assert lines[-1] == "NoneType: None"
 
     assert sink.json["record"]["exception"] == {
         "type": None,
@@ -82,7 +81,7 @@ def test_serialize_exception_none_tuple():
 
     lines = sink.json["text"].splitlines()
     assert lines[0] == "No Error"
-    assert lines[-1] == "NoneType" if sys.version_info < (3, 5, 3) else "NoneType: None"
+    assert lines[-1] == "NoneType: None"
 
     assert sink.json["record"]["exception"] == {
         "type": None,

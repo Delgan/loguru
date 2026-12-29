@@ -196,12 +196,8 @@ def _get_tzinfo(timestamp):
         # Not sure the fallback won't also overflow, though.
         return _fallback_tzinfo(timestamp)
 
-    try:
-        seconds = local.tm_gmtoff
-        zone = local.tm_zone
-    except AttributeError:
-        # The attributes were not availanble on all platforms before Python 3.6.
-        return _fallback_tzinfo(timestamp)
+    seconds = local.tm_gmtoff
+    zone = local.tm_zone
 
     try:
         return _make_timezone(seconds, zone)
@@ -216,10 +212,6 @@ def aware_now():
     timestamp = now.timestamp()
     tzinfo = _get_tzinfo(timestamp)
 
-    # Compatibility workaround for Python 3.5.
-    fold = getattr(now, "fold", 0)
-    kwargs = {"fold": fold} if fold else {}
-
     return datetime(
         now.year,
         now.month,
@@ -229,5 +221,5 @@ def aware_now():
         now.second,
         now.microsecond,
         tzinfo,
-        **kwargs,
+        fold=now.fold,
     )

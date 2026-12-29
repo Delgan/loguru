@@ -4,11 +4,14 @@ from datetime import datetime, time, timedelta
 from decimal import Decimal
 from logging import Handler
 from multiprocessing.context import BaseContext
+from os import PathLike
 from types import TracebackType
 from typing import (
     Any,
+    Awaitable,
     BinaryIO,
     Callable,
+    ContextManager,
     Dict,
     Generator,
     Generic,
@@ -27,20 +30,7 @@ from typing import (
     overload,
 )
 
-if sys.version_info >= (3, 6):
-    from typing import Awaitable
-else:
-    from typing_extensions import Awaitable
-
-if sys.version_info >= (3, 6):
-    from os import PathLike
-    from typing import ContextManager
-
-    PathLikeStr = PathLike[str]
-else:
-    from pathlib import PurePath as PathLikeStr
-
-    from typing_extensions import ContextManager
+PathLikeStr = PathLike[str]
 
 if sys.version_info >= (3, 8):
     from typing import Protocol, TypedDict

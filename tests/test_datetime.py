@@ -10,10 +10,7 @@ import pytest
 import loguru
 from loguru import logger
 
-if sys.version_info < (3, 6):
-    UTC_NAME = "UTC+00:00"
-else:
-    UTC_NAME = "UTC"
+UTC_NAME = "UTC"
 
 
 def _expected_fallback_time_zone():
@@ -204,7 +201,6 @@ def test_formatting(writer, freeze_time, time_format, date, timezone, expected):
         ("YYYY-MM-DD HH-mm-ss zz Z ZZ", -3661, "2018-06-09 01-02-03 ABC -01:01:01 -010101"),
     ],
 )
-@pytest.mark.skipif(sys.version_info < (3, 7), reason="Offset must be a whole number of minutes")
 def test_formatting_timezone_offset_down_to_the_second(
     writer, freeze_time, time_format, offset, expected
 ):
@@ -240,17 +236,6 @@ def test_file_formatting(freeze_time, tmp_path):
         assert list(tmp_path.iterdir()) == [tmp_path / "2015 MM 25 191318 -0130.log"]
 
 
-def test_missing_struct_time_fields(writer, freeze_time):
-    with freeze_time("2011-01-02 03:04:05.6", ("A", 7200), include_tm_zone=False):
-        logger.add(writer, format="{time:YYYY MM DD HH mm ss SSSSSS ZZ zz}")
-        logger.debug("X")
-
-        result = writer.read()
-        zone = _expected_fallback_time_zone()
-
-        assert result == "2011 01 02 03 04 05 600000 +0200 %s\n" % zone
-
-
 @pytest.mark.parametrize("tm_gmtoff", [-4294963696, 4294963696])
 def test_value_of_gmtoff_is_invalid(writer, freeze_time, tm_gmtoff):
     with freeze_time("2011-01-02 03:04:05.6", ("ABC", -3600), tm_gmtoff_override=tm_gmtoff):
@@ -265,7 +250,7 @@ def test_value_of_gmtoff_is_invalid(writer, freeze_time, tm_gmtoff):
 
 @pytest.mark.parametrize("exception", [OSError, OverflowError])
 def test_localtime_raising_exception(writer, freeze_time, monkeypatch, exception):
-    with freeze_time("2011-01-02 03:04:05.6", ("A", 7200), include_tm_zone=True):
+    with freeze_time("2011-01-02 03:04:05.6", ("A", 7200)):
         with monkeypatch.context() as context:
             mock = Mock(side_effect=exception)
             context.setattr(loguru._datetime, "localtime", mock, raising=True)
@@ -281,7 +266,6 @@ def test_localtime_raising_exception(writer, freeze_time, monkeypatch, exception
             assert result == "2011 01 02 03 04 05 600000 +0200 %s\n" % zone
 
 
-@pytest.mark.skipif(sys.version_info < (3, 6), reason="datetime.fold is not available")
 def test_formatting_time_fold(writer, freeze_time, monkeypatch):
     now = datetime.datetime(2024, 11, 3, 1, 30, fold=1)
     with freeze_time(now, ("EST", -18000)), monkeypatch.context() as context:

@@ -104,17 +104,20 @@ import re
 import sys
 import threading
 import warnings
-from collections import namedtuple
-from inspect import isclass, iscoroutinefunction, isgeneratorfunction
+from asyncio import get_running_loop
+from collections.abc import AsyncGenerator
+from contextvars import ContextVar
+from inspect import isasyncgenfunction, isclass, iscoroutinefunction, isgeneratorfunction
 from multiprocessing import current_process, get_context
 from multiprocessing.context import BaseContext
+from os import PathLike
 from os.path import basename, splitext
 from threading import current_thread
+from typing import NamedTuple
 
-from . import _asyncio_loop, _colorama, _defaults, _filters
+from . import _colorama, _defaults, _filters
 from ._better_exceptions import ExceptionFormatter
 from ._colorizer import Colorizer, raise_formatting_error
-from ._contextvars import ContextVar
 from ._datetime import aware_now
 from ._error_interceptor import ErrorInterceptor
 from ._file_sink import FileSink
@@ -123,18 +126,6 @@ from ._handler import Handler
 from ._locks_machinery import create_logger_lock
 from ._recattrs import RecordException, RecordFile, RecordLevel, RecordProcess, RecordThread
 from ._simple_sinks import AsyncSink, CallableSink, StandardSink, StreamSink
-
-if sys.version_info >= (3, 6):
-    from collections.abc import AsyncGenerator
-    from inspect import isasyncgenfunction
-    from os import PathLike
-
-else:
-    from pathlib import PurePath as PathLike
-
-    def isasyncgenfunction(func):
-        return False
-
 
 if sys.version_info >= (3, 14):
     from string import templatelib
@@ -148,7 +139,12 @@ else:
         return False
 
 
-Level = namedtuple("Level", ["name", "no", "color", "icon"])  # noqa: PYI024
+class Level(NamedTuple):
+    name: str
+    no: int
+    color: str
+    icon: str
+
 
 start_time = aware_now()
 
@@ -907,11 +903,10 @@ class Logger:
             # The worker thread needs an event loop, it can't create a new one internally because it
             # has to be accessible by the user while calling "complete()", instead we use the global
             # one when the sink is added. If "enqueue=False" the event loop is dynamically retrieved
-            # at each logging call, which is much more convenient. However, coroutine can't access
-            # running loop in Python 3.5.2 and earlier versions, see python/asyncio#452.
+            # at each logging call, which is much more convenient.
             if enqueue and loop is None:
                 try:
-                    loop = _asyncio_loop.get_running_loop()
+                    loop = get_running_loop()
                 except RuntimeError as e:
                     raise ValueError(
                         "An event loop is required to add a coroutine sink with `enqueue=True`, "
