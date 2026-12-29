@@ -55,8 +55,6 @@ jobs:
     steps:
     - name: Checkout repository
       uses: actions/checkout@v7
-      with:
-        fetch-depth: 1
     - name: Set up Python
       if: ${{ matrix.container == null }}
       uses: actions/setup-python@v7
@@ -84,8 +82,6 @@ jobs:
     steps:
     - name: Checkout
       uses: actions/checkout@v7
-      with:
-        fetch-depth: 1
     - name: Download artifacts
       uses: actions/download-artifact@v8
     - name: Upload to Codecov
