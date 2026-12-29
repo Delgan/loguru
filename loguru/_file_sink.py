@@ -226,7 +226,7 @@ class FileSink:
         self.encoding = encoding
 
         self._kwargs = {**kwargs, "mode": mode, "buffering": buffering, "encoding": self.encoding}
-        self._path = str(path)
+        self._path = self._anchor_path(str(path))
 
         self._glob_patterns = self._make_glob_patterns(self._path)
         self._rotation_function = self._make_rotation_function(rotation)
@@ -371,6 +371,14 @@ class FileSink:
         if is_rotating:
             self._create_file(new_path)
             set_ctime(new_path, datetime.datetime.now().timestamp())
+
+    @staticmethod
+    def _anchor_path(path):
+        # Relative paths must keep designating the same files if the working directory changes.
+        if os.path.isabs(path):
+            return path
+        directory = os.getcwd().replace("{", "{{").replace("}", "}}")
+        return os.path.join(directory, path)
 
     @staticmethod
     def _make_glob_patterns(path):

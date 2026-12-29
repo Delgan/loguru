@@ -452,3 +452,21 @@ def test_invalid_retention_interval(tmp_path, retention):
 @pytest.mark.parametrize("retention", [0, datetime.timedelta(0), "0 seconds"])
 def test_zero_retention_is_allowed(tmp_path, retention):
     logger.add(tmp_path / "test.log", retention=retention)
+
+
+def test_relative_path_with_changed_working_directory(tmp_path, monkeypatch):
+    initial_dir = tmp_path / "initial"
+    other_dir = tmp_path / "other"
+
+    for directory in (initial_dir, other_dir):
+        directory.mkdir()
+        directory.joinpath("test.old.log").write_text("old")
+
+    monkeypatch.chdir(str(initial_dir))
+    i = logger.add("test.log", retention=0, format="{message}")
+    logger.debug("a")
+    monkeypatch.chdir(str(other_dir))
+    logger.remove(i)
+
+    check_dir(initial_dir, files=[])
+    check_dir(other_dir, files=[("test.old.log", "old")])
