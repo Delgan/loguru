@@ -6,6 +6,13 @@ on:
   schedule:
   - cron: 0 0 * * 0
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   tests:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
@@ -43,6 +50,7 @@ jobs:
           python-version: '3.12'
           allow-failure: false
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     # Some versions of Python are not longer supported by GitHub Actions.
     # For those, we use a container image and skip the setup-python step.
     # It will be empty and ignored for the other matrix entries.
@@ -55,6 +63,7 @@ jobs:
       uses: actions/setup-python@v7
       with:
         python-version: ${{ matrix.python-version }}
+        cache: pip
     - name: Install dependencies
       run: |
         python -m pip install --upgrade pip
@@ -71,6 +80,7 @@ jobs:
       continue-on-error: ${{ matrix.allow-failure }}
   push-coverage-to-codecov:
     runs-on: ubuntu-22.04
+    timeout-minutes: 5
     needs: tests
     steps:
     - name: Checkout
