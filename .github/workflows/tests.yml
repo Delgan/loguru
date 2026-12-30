@@ -51,6 +51,9 @@ jobs:
           allow-failure: false
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
+    # Some versions of Python are not longer supported by GitHub Actions.
+    # For those, we use a container image and skip the setup-python step.
+    # It will be empty and ignored for the other matrix entries.
     container: ${{ matrix.container }}
     steps:
     - name: Checkout repository
