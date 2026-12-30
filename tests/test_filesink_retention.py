@@ -462,11 +462,12 @@ def test_relative_path_with_changed_working_directory(tmp_path, monkeypatch):
         directory.mkdir()
         directory.joinpath("test.old.log").write_text("old")
 
-    monkeypatch.chdir(str(initial_dir))
-    i = logger.add("test.log", retention=0, format="{message}")
-    logger.debug("a")
-    monkeypatch.chdir(str(other_dir))
-    logger.remove(i)
+    with monkeypatch.context() as context:
+        context.chdir(str(initial_dir))
+        i = logger.add("test.log", retention=0, format="{message}")
+        logger.debug("a")
+        context.chdir(str(other_dir))
+        logger.remove(i)
 
     check_dir(initial_dir, files=[])
     check_dir(other_dir, files=[("test.old.log", "old")])

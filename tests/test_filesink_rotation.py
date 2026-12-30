@@ -1584,12 +1584,13 @@ def test_relative_path_with_changed_working_directory(tmp_path, monkeypatch, del
     initial_dir.mkdir()
     other_dir.mkdir()
 
-    monkeypatch.chdir(str(initial_dir))
-    logger.add("test.log", rotation="3 B", retention=1, delay=delay, format="{message}")
-    monkeypatch.chdir(str(other_dir))
-    logger.debug("a")
-    logger.debug("b")
-    logger.debug("c")
+    with monkeypatch.context() as context:
+        context.chdir(str(initial_dir))
+        logger.add("test.log", rotation="3 B", retention=1, delay=delay, format="{message}")
+        context.chdir(str(other_dir))
+        logger.debug("a")
+        logger.debug("b")
+        logger.debug("c")
 
     check_dir(other_dir, size=0)
     check_dir(initial_dir, size=2)
