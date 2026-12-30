@@ -1574,3 +1574,24 @@ def test_out_of_range_rotation_duration(rotation):
 def test_none_in_rotation_collection_rejected(tmp_path, rotation):
     with pytest.raises(TypeError, match=r"^Cannot infer rotation for objects of type: 'NoneType'$"):
         logger.add(tmp_path / "test.log", rotation=rotation)
+
+
+@pytest.mark.parametrize("delay", [False, True])
+@pytest.mark.parametrize("dirname", ["initial", "{initial}", "[initial]"])
+def test_relative_path_with_changed_working_directory(tmp_path, monkeypatch, delay, dirname):
+    initial_dir = tmp_path / dirname
+    other_dir = tmp_path / "other"
+    initial_dir.mkdir()
+    other_dir.mkdir()
+
+    with monkeypatch.context() as context:
+        context.chdir(str(initial_dir))
+        logger.add("test.log", rotation="3 B", retention=1, delay=delay, format="{message}")
+        context.chdir(str(other_dir))
+        logger.debug("a")
+        logger.debug("b")
+        logger.debug("c")
+
+    check_dir(other_dir, size=0)
+    check_dir(initial_dir, size=2)
+    assert (initial_dir / "test.log").read_text() == "c\n"
