@@ -277,29 +277,26 @@ class ExceptionFormatter:
     def _get_relevant_values(self, source, frame):
         value = None
         pending = None
+        pending_keyword_arg = False
         is_attribute = False
         is_valid_value = False
         is_assignment = False
 
-        tokens = list(self._syntax_highlighter.tokenize(source))
-
-        for index, token in enumerate(tokens):
+        for token in self._syntax_highlighter.tokenize(source):
             type_, string, (_, col), *_ = token
 
             if pending is not None:
-                # Keyword arguments are ignored, but f-string debug specifiers like {x=}
-                # also use "=", and those values should still be shown.
-                is_debug_equals = False
-                if type_ == tokenize.OP and string == "=" and not is_assignment:
-                    next_token = tokens[index + 1] if index + 1 < len(tokens) else None
-                    is_debug_equals = (
-                        next_token is not None
-                        and next_token[0] == tokenize.OP
-                        and next_token[1] in ("}", ":", "!")
-                    )
-                if type_ != tokenize.OP or string != "=" or is_assignment or is_debug_equals:
+                if pending_keyword_arg:
+                    # Keyword arguments are ignored, except f-string debug specifiers like "{x=}".
+                    if type_ == tokenize.OP and string in ("}", ":", "!"):
+                        yield pending
+                    pending = None
+                    pending_keyword_arg = False
+                elif type_ == tokenize.OP and string == "=" and not is_assignment:
+                    pending_keyword_arg = True
+                else:
                     yield pending
-                pending = None
+                    pending = None
 
             if type_ == tokenize.NAME and not keyword.iskeyword(string):
                 if not is_attribute:
@@ -331,7 +328,7 @@ class ExceptionFormatter:
                 is_valid_value = False
                 is_assignment = False
 
-        if pending is not None:
+        if pending is not None and not pending_keyword_arg:
             yield pending
 
     def _format_relevant_values(self, relevant_values, colorize):

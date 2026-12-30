@@ -265,6 +265,7 @@ def test_exception_others(filename):
         ("grouped_max_length_nested", (3, 11)),
         ("grouped_max_depth", (3, 11)),
         ("f_string", (3, 12)),  # Available since 3.6 but in 3.12 the lexer for f-string changed.
+        ("f_string_debug", (3, 12)),
         ("f_string_named_unicode", (3, 12)),
         ("t_string", (3, 14)),
     ],
@@ -310,57 +311,6 @@ def test_source_line_looking_like_encoding_declaration(writer, tmp_path, comment
         logger.exception("")
 
     assert comment in writer.read()
-
-
-@pytest.mark.skipif(sys.version_info < (3, 12), reason="F-string expressions tokenized since 3.12")
-@pytest.mark.parametrize(
-    "expression",
-    [
-        'f"{x=}"',
-        'f"{x = }"',
-        'f"{x=!r}"',
-        'f"{x=:.1f}"',
-    ],
-)
-def test_diagnose_fstring_debug_specifier(writer, tmp_path, expression):
-    file = tmp_path / "test.py"
-    file.write_text("x = 7\nraise ValueError(%s)\n" % expression, encoding="utf-8")
-    code = compile(file.read_text(encoding="utf-8"), str(file), "exec")
-
-    logger.add(writer, backtrace=False, diagnose=True, colorize=False, format="", catch=False)
-
-    try:
-        exec(code)
-    except ValueError:
-        logger.exception("")
-
-    output = writer.read()
-    assert "└ 7" in output or "-> 7" in output
-
-
-@pytest.mark.skipif(sys.version_info < (3, 12), reason="F-string expressions tokenized since 3.12")
-def test_diagnose_fstring_keyword_argument_still_ignored(writer, tmp_path):
-    file = tmp_path / "test.py"
-    file.write_text(
-        "def foo(x):\n"
-        "    return x\n"
-        "x = 99\n"
-        "y = 0\n"
-        'raise ValueError(f"{foo(x=y)}")\n',
-        encoding="utf-8",
-    )
-    code = compile(file.read_text(encoding="utf-8"), str(file), "exec")
-
-    logger.add(writer, backtrace=False, diagnose=True, colorize=False, format="", catch=False)
-
-    try:
-        exec(code)
-    except ValueError:
-        logger.exception("")
-
-    output = writer.read()
-    assert "└ 0" in output or "-> 0" in output
-    assert "└ 99" not in output and "-> 99" not in output
 
 
 def test_invalid_format_exception_only_no_output(writer, monkeypatch):
