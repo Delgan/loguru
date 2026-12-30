@@ -1,0 +1,81 @@
+
+[33m[1mTraceback (most recent call last):[0m
+
+  File "[32mtests/exceptions/source/modern/[0m[32m[1mf_string_debug.py[0m", line [33m45[0m, in [35m<module>[0m
+    [1mdebug_specifier[0m[1m([0m[1m)[0m
+    [36m└ [0m[36m[1m<function debug_specifier at 0xDEADBEEF>[0m
+
+  File "[32mtests/exceptions/source/modern/[0m[32m[1mf_string_debug.py[0m", line [33m20[0m, in [35mdebug_specifier[0m
+    [36mf"[0m[1m{[0m[1mx[0m[35m[1m=[0m[1m}[0m[36m"[0m [35m[1mand[0m [1mfail[0m[1m([0m[1m)[0m
+    [36m   │        └ [0m[36m[1m<function fail at 0xDEADBEEF>[0m
+    [36m   └ [0m[36m[1m7[0m
+
+  File "[32mtests/exceptions/source/modern/[0m[32m[1mf_string_debug.py[0m", line [33m11[0m, in [35mfail[0m
+    [35m[1mreturn[0m [34m[1m1[0m [35m[1m/[0m [34m[1m0[0m
+
+[31m[1mZeroDivisionError[0m:[1m division by zero[0m
+
+[33m[1mTraceback (most recent call last):[0m
+
+  File "[32mtests/exceptions/source/modern/[0m[32m[1mf_string_debug.py[0m", line [33m48[0m, in [35m<module>[0m
+    [1mdebug_specifier_with_spaces[0m[1m([0m[1m)[0m
+    [36m└ [0m[36m[1m<function debug_specifier_with_spaces at 0xDEADBEEF>[0m
+
+  File "[32mtests/exceptions/source/modern/[0m[32m[1mf_string_debug.py[0m", line [33m25[0m, in [35mdebug_specifier_with_spaces[0m
+    [36mf"[0m[1m{[0m[1mx[0m [35m[1m=[0m [1m}[0m[36m"[0m [35m[1mand[0m [1mfail[0m[1m([0m[1m)[0m
+    [36m   │          └ [0m[36m[1m<function fail at 0xDEADBEEF>[0m
+    [36m   └ [0m[36m[1m7[0m
+
+  File "[32mtests/exceptions/source/modern/[0m[32m[1mf_string_debug.py[0m", line [33m11[0m, in [35mfail[0m
+    [35m[1mreturn[0m [34m[1m1[0m [35m[1m/[0m [34m[1m0[0m
+
+[31m[1mZeroDivisionError[0m:[1m division by zero[0m
+
+[33m[1mTraceback (most recent call last):[0m
+
+  File "[32mtests/exceptions/source/modern/[0m[32m[1mf_string_debug.py[0m", line [33m51[0m, in [35m<module>[0m
+    [1mdebug_specifier_with_conversion[0m[1m([0m[1m)[0m
+    [36m└ [0m[36m[1m<function debug_specifier_with_conversion at 0xDEADBEEF>[0m
+
+  File "[32mtests/exceptions/source/modern/[0m[32m[1mf_string_debug.py[0m", line [33m30[0m, in [35mdebug_specifier_with_conversion[0m
+    [36mf"[0m[1m{[0m[1mx[0m[35m[1m=[0m[35m[1m![0m[1mr[0m[1m}[0m[36m"[0m [35m[1mand[0m [1mfail[0m[1m([0m[1m)[0m
+    [36m   │          └ [0m[36m[1m<function fail at 0xDEADBEEF>[0m
+    [36m   └ [0m[36m[1m7[0m
+
+  File "[32mtests/exceptions/source/modern/[0m[32m[1mf_string_debug.py[0m", line [33m11[0m, in [35mfail[0m
+    [35m[1mreturn[0m [34m[1m1[0m [35m[1m/[0m [34m[1m0[0m
+
+[31m[1mZeroDivisionError[0m:[1m division by zero[0m
+
+[33m[1mTraceback (most recent call last):[0m
+
+  File "[32mtests/exceptions/source/modern/[0m[32m[1mf_string_debug.py[0m", line [33m54[0m, in [35m<module>[0m
+    [1mdebug_specifier_with_format_spec[0m[1m([0m[1m)[0m
+    [36m└ [0m[36m[1m<function debug_specifier_with_format_spec at 0xDEADBEEF>[0m
+
+  File "[32mtests/exceptions/source/modern/[0m[32m[1mf_string_debug.py[0m", line [33m35[0m, in [35mdebug_specifier_with_format_spec[0m
+    [36mf"[0m[1m{[0m[1mx[0m[35m[1m=[0m[1m:[0m[36m.1f[0m[1m}[0m[36m"[0m [35m[1mand[0m [1mfail[0m[1m([0m[1m)[0m
+    [36m   │            └ [0m[36m[1m<function fail at 0xDEADBEEF>[0m
+    [36m   └ [0m[36m[1m3.14[0m
+
+  File "[32mtests/exceptions/source/modern/[0m[32m[1mf_string_debug.py[0m", line [33m11[0m, in [35mfail[0m
+    [35m[1mreturn[0m [34m[1m1[0m [35m[1m/[0m [34m[1m0[0m
+
+[31m[1mZeroDivisionError[0m:[1m division by zero[0m
+
+[33m[1mTraceback (most recent call last):[0m
+
+  File "[32mtests/exceptions/source/modern/[0m[32m[1mf_string_debug.py[0m", line [33m57[0m, in [35m<module>[0m
+    [1mkeyword_argument[0m[1m([0m[1m)[0m
+    [36m└ [0m[36m[1m<function keyword_argument at 0xDEADBEEF>[0m
+
+  File "[32mtests/exceptions/source/modern/[0m[32m[1mf_string_debug.py[0m", line [33m41[0m, in [35mkeyword_argument[0m
+    [36mf"[0m[1m{[0m[1mfunc[0m[1m([0m[1mx[0m[35m[1m=[0m[1my[0m[1m)[0m[1m}[0m[36m"[0m
+    [36m   │      └ [0m[36m[1m0[0m
+    [36m   └ [0m[36m[1m<function func at 0xDEADBEEF>[0m
+
+  File "[32mtests/exceptions/source/modern/[0m[32m[1mf_string_debug.py[0m", line [33m15[0m, in [35mfunc[0m
+    [35m[1mreturn[0m [34m[1m1[0m [35m[1m/[0m [1mx[0m
+    [36m           └ [0m[36m[1m0[0m
+
+[31m[1mZeroDivisionError[0m:[1m division by zero[0m

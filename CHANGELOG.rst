@@ -7,6 +7,7 @@
 - Fix unsupported key/attribute access on unnumbered fields, such as ``"{.real}"`` or ``"{[0]}"``, when ``logger.opt(colors=True)`` (`#1560 <https://github.com/Delgan/loguru/pull/1560>`_, thanks `@Branson404 <https://github.com/Branson404>`_).
 - Fix colorized tracebacks duplicating characters of f-string source lines containing named Unicode escapes, such as ``"\N{DEGREE SIGN}"``, on Python 3.12+ (`#1577 <https://github.com/Delgan/loguru/pull/1577>`_, thanks `@tomaionescu <https://github.com/tomaionescu>`_).
 - Fix exceptions not being logged when a source line of the traceback looks like an encoding declaration, such as ``"# Encoding: gzip"`` (`#1608 <https://github.com/Delgan/loguru/issues/1608>`_, thanks `@mafekage <https://github.com/mafekage>`_).
+- Add support for showing variable values in f-string debug expressions such as ``f"{x=}"`` when ``diagnose=True`` (`#1616 <https://github.com/Delgan/loguru/issues/1616>`_, thanks `@mafekage <https://github.com/mafekage>`_).
 
 `0.8.0`_ (2026-11-11)
 =====================
