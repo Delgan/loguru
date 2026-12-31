@@ -2044,19 +2044,23 @@ class Logger:
     @staticmethod
     def _find_iter(fileobj, regex, chunk):
         buffer = fileobj.read(0)
+        position = 0
 
         while True:
             text = fileobj.read(chunk)
             buffer += text
-            matches = list(regex.finditer(buffer))
+            matches = list(regex.finditer(buffer, position))
 
             if not text:
                 yield from matches
                 break
 
             if len(matches) > 1:
-                end = matches[-2].end()
-                buffer = buffer[end:]
+                # Keep the last yielded match in the buffer, so that anchors and lookbehinds are not
+                # fooled into thinking that the remaining text is at the start of the file.
+                start, end = matches[-2].span()
+                buffer = buffer[start:]
+                position = end - start
                 yield from matches[:-1]
 
     @staticmethod

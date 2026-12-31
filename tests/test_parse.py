@@ -108,6 +108,21 @@ def test_greedy_pattern():
     assert result == [dict(a="a" * 100)] * 1000
 
 
+@pytest.mark.parametrize("chunk", [-1, 1, 5, 20, 2**16])
+@pytest.mark.parametrize(
+    "pattern",
+    [
+        r"(?m)^(?P<level>\w+) ",
+        r"(?<=\n)(?P<level>\w+) .*\n",
+        r"^(?P<level>\w+) ",
+    ],
+)
+def test_chunk_does_not_change_matches(pattern, chunk):
+    text = "INFO User logged in\nDEBUG Some value\nERROR Something failed\n" * 5
+    expected = [match.groupdict() for match in re.finditer(pattern, text)]
+    assert list(logger.parse(io.StringIO(text), pattern, chunk=chunk)) == expected
+
+
 def test_cast_dict(tmp_path):
     file = tmp_path / "test.log"
     file.write_text("[123] [1.1] [2017-03-29 11:11:11]\n")
