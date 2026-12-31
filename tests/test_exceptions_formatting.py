@@ -295,6 +295,23 @@ def test_group_exception_using_backport(writer):
     assert writer.read().strip().startswith("+ Exception Group Traceback (most recent call last):")
 
 
+@pytest.mark.parametrize("colorize", [True, False])
+@pytest.mark.parametrize("comment", ["# Encoding: gzip", "# Encoding: latin-1, \xe9"])
+def test_source_line_looking_like_encoding_declaration(writer, tmp_path, comment, colorize):
+    file = tmp_path / "test.py"
+    file.write_text("\n\n%s\n" % comment, encoding="utf-8")
+    code = compile("\n\n1 / 0\n", str(file), "exec")
+
+    logger.add(writer, backtrace=False, diagnose=True, colorize=colorize, format="", catch=False)
+
+    try:
+        exec(code)
+    except ZeroDivisionError:
+        logger.exception("")
+
+    assert comment in writer.read()
+
+
 def test_invalid_format_exception_only_no_output(writer, monkeypatch):
     logger.add(writer, backtrace=True, diagnose=True, colorize=False, format="")
 

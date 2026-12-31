@@ -111,9 +111,8 @@ class SyntaxHighlighter:
                 source = source[column:]
                 row, column = start_row, 0
 
-            if type_ != tokenize.ENCODING:
-                output += line[column:start_column]
-                output += color.format(line[start_column:end_column])
+            output += line[column:start_column]
+            output += color.format(line[start_column:end_column])
 
             column = end_column
 
@@ -124,11 +123,12 @@ class SyntaxHighlighter:
     @staticmethod
     def tokenize(source):
         # Worth reading: https://www.asmeurer.com/brown-water-python/
-        source = source.encode("utf-8")
-        source = io.BytesIO(source)
+        # The source is tokenized as text because bytes starting with a comment such as
+        # "# Encoding: gzip" would be mistaken for an encoding declaration.
+        source = io.StringIO(source)
 
         try:
-            yield from tokenize.tokenize(source.readline)
+            yield from tokenize.generate_tokens(source.readline)
         except tokenize.TokenError:
             return
 
@@ -279,7 +279,7 @@ class ExceptionFormatter:
         pending = None
         is_attribute = False
         is_valid_value = False
-        is_assignment = True
+        is_assignment = False
 
         for token in self._syntax_highlighter.tokenize(source):
             type_, string, (_, col), *_ = token
