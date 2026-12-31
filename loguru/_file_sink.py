@@ -1,6 +1,7 @@
 import datetime
 import decimal
 import glob
+import inspect
 import numbers
 import os
 import shutil
@@ -206,6 +207,43 @@ class Rotation:
                 if rotation(message, file):
                     should_rotate = True
             return should_rotate
+
+    class RotationWrapper:
+        def __init__(self, func):
+            self._func = func
+            self._last_file = None
+
+        def __call__(self, message, file):
+            filepath = os.path.realpath(file.name)
+            creation_time = get_ctime(filepath)
+            if file is not self._last_file:
+                set_ctime(filepath, creation_time)
+                self._last_file = file
+            creation_datetime = datetime.datetime.fromtimestamp(
+                creation_time, tz=datetime.timezone.utc
+            ).astimezone(message.record["time"].tzinfo)
+            return self._func(message, file, creation_datetime)
+
+    @staticmethod
+    def accepts_creation_time(func):
+        # Anything callable with two arguments keeps being called with two, so that a pre-existing
+        # function with an unrelated optional third parameter does not receive a datetime in it.
+        # Wrappers are not followed because the outer function is the one being called.
+        try:
+            signature = inspect.signature(func, follow_wrapped=False)
+        except (ValueError, TypeError):
+            return False
+        try:
+            signature.bind(None, None)
+        except TypeError:
+            pass
+        else:
+            return False
+        try:
+            signature.bind(None, None, None)
+        except TypeError:
+            return False
+        return True
 
 
 class FileSink:
@@ -436,6 +474,8 @@ class FileSink:
             step_forward = partial(Rotation.forward_interval, interval=rotation)
             return Rotation.RotationTime(step_forward, interval=rotation)
         if callable(rotation):
+            if Rotation.accepts_creation_time(rotation):
+                return Rotation.RotationWrapper(rotation)
             return rotation
         raise TypeError("Cannot infer rotation for objects of type: '%s'" % type(rotation).__name__)
 

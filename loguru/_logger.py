@@ -671,8 +671,9 @@ class Logger:
           Examples: ``"100 MB"``, ``"0.5 GB"``, ``"1 month 2 weeks"``, ``"4 days"``, ``"10h"``,
           ``"monthly"``, ``"18:00"``, ``"sunday"``, ``"w0"``, ``"monday at 12:00"``, ...
         - a |callable|_ which will be invoked before logging. It should accept two arguments: the
-          logged message and the file object, and it should return ``True`` if the rotation should
-          happen now, ``False`` otherwise.
+          logged message and the file object. If it requires a third argument, it also receives the
+          file's creation |datetime| (timezone-aware, matching ``message.record["time"]``). It
+          should return ``True`` if the rotation should happen now, ``False`` otherwise.
 
         The ``retention`` occurs at rotation or at sink stop if rotation is ``None``. Files
         resulting from previous sessions or rotations are automatically collected from disk. A file
