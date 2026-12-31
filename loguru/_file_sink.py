@@ -226,16 +226,24 @@ class Rotation:
 
     @staticmethod
     def accepts_creation_time(func):
+        # Anything callable with two arguments keeps being called with two, so that a pre-existing
+        # function with an unrelated optional third parameter does not receive a datetime in it.
+        # Wrappers are not followed because the outer function is the one being called.
         try:
-            signature = inspect.signature(func)
+            signature = inspect.signature(func, follow_wrapped=False)
         except (ValueError, TypeError):
             return False
-        positional = [
-            param
-            for param in signature.parameters.values()
-            if param.kind in (param.POSITIONAL_ONLY, param.POSITIONAL_OR_KEYWORD)
-        ]
-        return len(positional) >= 3
+        try:
+            signature.bind(None, None)
+        except TypeError:
+            pass
+        else:
+            return False
+        try:
+            signature.bind(None, None, None)
+        except TypeError:
+            return False
+        return True
 
 
 class FileSink:

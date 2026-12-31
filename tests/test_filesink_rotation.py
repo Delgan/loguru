@@ -5,7 +5,7 @@ import os
 import pathlib
 import tempfile
 import time
-from functools import partial
+from functools import partial, wraps
 from unittest.mock import Mock
 
 import pytest
@@ -983,10 +983,6 @@ def test_function_rotation_creation_time_timezone(freeze_time, tmp_path):
 def test_function_rotation_callable_variants_with_creation_time(freeze_time, tmp_path):
     seen = []
 
-    def with_default(message, file, creation_time=None):
-        seen.append(("default", creation_time))
-        return False
-
     class BoundRotator:
         def should_rotate(self, message, file, creation_time):
             seen.append(("bound", creation_time))
@@ -1002,7 +998,6 @@ def test_function_rotation_callable_variants_with_creation_time(freeze_time, tmp
         return False
 
     variants = [
-        with_default,
         lambda message, file, creation_time: seen.append(("lambda", creation_time)) or False,
         BoundRotator().should_rotate,
         CallableRotator(),
@@ -1018,7 +1013,7 @@ def test_function_rotation_callable_variants_with_creation_time(freeze_time, tmp
         )
         logger.debug("msg")
 
-    assert [name for name, _ in seen] == ["default", "lambda", "bound", "callable", "partial"]
+    assert [name for name, _ in seen] == ["lambda", "bound", "callable", "partial"]
     assert all(isinstance(dt, datetime.datetime) for _, dt in seen)
     assert len({dt for _, dt in seen}) == 1
 
@@ -1039,6 +1034,18 @@ def test_function_rotation_two_args_backward_compatibility(freeze_time, tmp_path
             arg_counts.append(("method", 2))
             return False
 
+    def optional_third(message, file, max_size=100):
+        arg_counts.append(("optional_third", max_size))
+        return False
+
+    def three_args(message, file, max_size):
+        arg_counts.append(("wrapped", max_size))
+        return False
+
+    @wraps(three_args)
+    def wrapper(message, file):
+        return three_args(message, file, 200)
+
     with freeze_time("2020-01-01 08:00:00"):
         logger.add(
             tmp_path / "file.log",
@@ -1047,13 +1054,22 @@ def test_function_rotation_two_args_backward_compatibility(freeze_time, tmp_path
                 lambda message, file: arg_counts.append(("lambda", 2)) or False,
                 var_args,
                 TwoArgRotator().should_rotate,
+                optional_third,
+                wrapper,
             ],
             format="{message}",
             catch=False,
         )
         logger.debug("msg")
 
-    assert arg_counts == [("two_args", 2), ("lambda", 2), ("var_args", 2), ("method", 2)]
+    assert arg_counts == [
+        ("two_args", 2),
+        ("lambda", 2),
+        ("var_args", 2),
+        ("method", 2),
+        ("optional_third", 100),
+        ("wrapped", 200),
+    ]
     assert not hasattr(loguru, "get_ctime")
     assert "get_ctime" not in loguru.__all__
 
