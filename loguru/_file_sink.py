@@ -133,7 +133,13 @@ class Rotation:
     @staticmethod
     def rotation_size(message, file, size_limit):
         file.seek(0, 2)
-        return file.tell() + len(message) > size_limit
+        encoding = getattr(file, "encoding", None)
+        if encoding is not None:
+            errors = getattr(file, "errors", None) or "strict"
+            message_size = len(message.encode(encoding, errors))
+        else:
+            message_size = len(message)
+        return file.tell() + message_size > size_limit
 
     class RotationTime:
         def __init__(self, step_forward, time_target=None, day_target=None, *, interval=None):
