@@ -382,9 +382,8 @@ class ExceptionFormatter:
                     pattern = ">" + pattern[1:]
 
                 if self._colorize and is_mine:
-                    dirname, basename = os.path.split(file)
-                    if dirname:
-                        dirname += os.sep
+                    basename = os.path.basename(file)
+                    dirname = file[: len(file) - len(basename)]
                     dirname = self._theme["dirname"].format(dirname)
                     basename = self._theme["basename"].format(basename)
                     file = dirname + basename

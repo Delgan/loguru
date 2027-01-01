@@ -345,3 +345,45 @@ def test_invalid_grouped_exception_no_exceptions(writer):
     logger.opt(exception=error).error("Error")
 
     assert writer.read().strip().startswith("| unittest.mock.MagicMock:")
+
+
+@pytest.mark.parametrize(
+    ("filepath", "expected_dirname", "expected_basename"),
+    [
+        (
+            os.path.join(os.path.abspath(os.sep), "app.py"),
+            os.path.abspath(os.sep),
+            "app.py",
+        ),
+        (os.sep + "app.py", os.sep, "app.py"),
+        ("dir/app.py", "dir/", "app.py"),
+        ("app.py", "", "app.py"),
+        pytest.param(
+            "C:/app.py",
+            "C:/",
+            "app.py",
+            marks=pytest.mark.skipif(os.name != "nt", reason="Windows-specific path"),
+        ),
+        pytest.param(
+            "C:app.py",
+            "C:",
+            "app.py",
+            marks=pytest.mark.skipif(os.name != "nt", reason="Windows-specific path"),
+        ),
+    ],
+)
+def test_colorized_file_path_separators(writer, filepath, expected_dirname, expected_basename):
+    code = compile("1 / 0\n", filepath, "exec")
+
+    logger.add(writer, backtrace=False, diagnose=False, colorize=True, format="", catch=False)
+
+    try:
+        exec(code)
+    except ZeroDivisionError:
+        logger.exception("")
+
+    expected_colored = "\x1b[32m%s\x1b[0m\x1b[32m\x1b[1m%s\x1b[0m" % (
+        expected_dirname,
+        expected_basename,
+    )
+    assert '  File "%s", ' % expected_colored in writer.read()
