@@ -1,6 +1,10 @@
+import datetime
 import json
 import re
 import sys
+import uuid
+
+import pytest
 
 from loguru import logger
 
@@ -141,3 +145,36 @@ def test_serialize_not_serializable():
     logger.bind(not_serializable=not_serializable).debug("Test")
     assert sink.dict["extra"]["not_serializable"] == not_serializable
     assert bool(sink.json["record"]["extra"]["not_serializable"])
+
+
+@pytest.mark.parametrize(
+    ("key", "expected"),
+    [
+        (datetime.date(2027, 1, 1), "2027-01-01"),
+        (uuid.UUID(int=1), "00000000-0000-0000-0000-000000000001"),
+        (("a", 1), "('a', 1)"),
+        (b"a", "b'a'"),
+    ],
+)
+def test_serialize_not_serializable_key(key, expected):
+    sink = JsonSink()
+    logger.add(sink, format="{message}", catch=False, serialize=True)
+    logger.bind(data={key: 1}, nested=[({"foo": {key: [2]}},)]).debug("Test")
+    assert sink.json["text"] == "Test\n"
+    assert sink.json["record"]["extra"] == {
+        "data": {expected: 1},
+        "nested": [[{"foo": {expected: [2]}}]],
+    }
+    assert sink.dict["extra"]["data"] == {key: 1}
+
+
+def test_serialize_mixed_keys():
+    sink = JsonSink()
+    logger.add(sink, format="{message}", catch=False, serialize=True)
+    logger.bind(data={1: "a", 2.5: "b", None: "c", (): object}).debug("Test")
+    assert sink.json["record"]["extra"]["data"] == {
+        "1": "a",
+        "2.5": "b",
+        "null": "c",
+        "()": str(object),
+    }

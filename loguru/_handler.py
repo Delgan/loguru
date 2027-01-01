@@ -20,6 +20,19 @@ def prepare_stripped_format(format_):
     return colored.strip()
 
 
+def stringify_keys(value):
+    """Convert the dict keys unsupported by JSON to strings, as 'default=str' ignores them."""
+    if isinstance(value, dict):
+        supported = (str, int, float, type(None))
+        return {
+            key if isinstance(key, supported) else str(key): stringify_keys(val)
+            for key, val in value.items()
+        }
+    if isinstance(value, (list, tuple)):
+        return [stringify_keys(val) for val in value]
+    return value
+
+
 def memoize(function):
     return functools.lru_cache(maxsize=64)(function)
 
@@ -308,7 +321,13 @@ class Handler:
             },
         }
 
-        return json.dumps(serializable, default=str, ensure_ascii=False) + "\n"
+        try:
+            serialized = json.dumps(serializable, default=str, ensure_ascii=False)
+        except TypeError:
+            serializable["record"]["extra"] = stringify_keys(record["extra"])
+            serialized = json.dumps(serializable, default=str, ensure_ascii=False)
+
+        return serialized + "\n"
 
     def _queued_writer(self):
         message = None
