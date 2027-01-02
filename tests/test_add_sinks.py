@@ -1,8 +1,10 @@
 import asyncio
+import gc
 import logging
 import os
 import pathlib
 import sys
+import warnings
 
 import pytest
 
@@ -179,6 +181,50 @@ def test_file_sink_literal_braces(tmp_path, freeze_time):
     with freeze_time("2020-01-01"):
         log(tmp_path / "{{demo}}" / "test_{time:YYYY}.log")
     assert (tmp_path / "{demo}" / "test_2020.log").read_text() == expected
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "exception"),
+    [
+        ({"level": "UNKNOWN"}, ValueError),
+        ({"level": -1}, ValueError),
+        ({"level": 3.4}, TypeError),
+        ({"format": "<invalid>{message}"}, ValueError),
+        ({"format": 123}, TypeError),
+        ({"format": format}, ValueError),
+        ({"filter": 123}, TypeError),
+        ({"filter": {"mod": "UNKNOWN"}}, ValueError),
+        ({"filter": filter}, ValueError),
+        ({"context": "unknown_context"}, ValueError),
+        ({"context": 123}, TypeError),
+    ],
+)
+def test_file_sink_not_created_on_invalid_options(tmp_path, kwargs, exception):
+    file = tmp_path / "subdir" / "test.log"
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", ResourceWarning)
+        with pytest.raises(exception):
+            logger.add(file, **kwargs)
+        gc.collect()
+
+    assert not file.exists()
+    assert not file.parent.exists()
+    assert [w for w in caught if issubclass(w.category, ResourceWarning)] == []
+
+
+def test_file_sink_not_truncated_on_invalid_options(tmp_path):
+    file = tmp_path / "existing.log"
+    file.write_text("existing content\n", encoding="utf8")
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", ResourceWarning)
+        with pytest.raises(ValueError, match=r"^Level 'UNKNOWN' does not exist$"):
+            logger.add(file, mode="w", level="UNKNOWN")
+        gc.collect()
+
+    assert file.read_text(encoding="utf8") == "existing content\n"
+    assert [w for w in caught if issubclass(w.category, ResourceWarning)] == []
 
 
 def test_disabled_logger_in_sink(sink_with_logger):

@@ -864,9 +864,10 @@ class Logger:
             if colorize is None:
                 colorize = False
 
-            wrapped_sink = FileSink(path, **kwargs)
+            file_kwargs = kwargs
             kwargs = {}
-            encoding = wrapped_sink.encoding
+            wrapped_sink = None
+            encoding = None
             terminator = "\n"
             exception_prefix = ""
         elif hasattr(sink, "write") and callable(sink.write):
@@ -1036,9 +1037,6 @@ class Logger:
                 % type(format).__name__
             )
 
-        if not isinstance(encoding, str):
-            encoding = "ascii"
-
         if isinstance(context, str):
             context = get_context(context)
         elif context is not None and not isinstance(context, BaseContext):
@@ -1046,6 +1044,13 @@ class Logger:
                 "Invalid context, it should be a string or a multiprocessing context, "
                 "not: '%s'" % type(context).__name__
             )
+
+        if wrapped_sink is None:
+            wrapped_sink = FileSink(path, **file_kwargs)
+            encoding = wrapped_sink.encoding
+
+        if not isinstance(encoding, str):
+            encoding = "ascii"
 
         with self._core.lock:
             exception_formatter = ExceptionFormatter(
