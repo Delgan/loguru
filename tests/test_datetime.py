@@ -333,3 +333,30 @@ def test_invalid_time_format(writer, time_format):
     logger.add(writer, format="{time:%s} {message}" % time_format, catch=False)
     with pytest.raises(ValueError, match="Invalid time format"):
         logger.info("Test")
+
+
+def test_escaped_more_than_six_s_literal(writer, freeze_time):
+    with freeze_time("2011-01-02 03:04:05"):
+        logger.add(writer, format="{time:YYYY-MM-DD [SSSSSSS]} {message}")
+        logger.info("Test")
+        assert writer.read() == "2011-01-02 SSSSSSS Test\n"
+
+
+def test_timezone_with_none_utcoffset(writer, freeze_time):
+    class UnknownOffsetTimezone(datetime.tzinfo):
+        def utcoffset(self, dt):
+            return None
+
+        def dst(self, dt):
+            return None
+
+        def tzname(self, dt):
+            return "UNK"
+
+    def set_unknown_tz(record):
+        record["time"] = record["time"].replace(tzinfo=UnknownOffsetTimezone())
+
+    with freeze_time("2011-01-02 03:04:05"):
+        logger.add(writer, format="{time:YYYY-MM-DD Z|ZZ|zz} {message}", catch=False)
+        logger.patch(set_unknown_tz).info("Test")
+        assert writer.read() == "2011-01-02 ||UNK Test\n"
