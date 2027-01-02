@@ -67,7 +67,10 @@ def _hms_formatter(dt):
 
 def _format_timezone(dt, *, sep):
     tzinfo = dt.tzinfo or timezone.utc
-    offset = tzinfo.utcoffset(dt).total_seconds()
+    utcoffset = tzinfo.utcoffset(dt)
+    if utcoffset is None:
+        return ""
+    offset = utcoffset.total_seconds()
     sign = "+" if offset >= 0 else "-"
     (h, m), s = divmod(abs(offset) // 60, 60), abs(offset) % 60
     z = "%s%02d%s%02d" % (sign, h, sep, m)
@@ -100,13 +103,6 @@ def _compile_format(spec):
 
     if "%" in spec:
         return partial(_builtin_datetime_formatter, is_utc, spec)
-
-    if "SSSSSSS" in spec:
-        raise ValueError(
-            "Invalid time format: the provided format string contains more than six successive "
-            "'S' characters. This may be due to an attempt to use nanosecond precision, which "
-            "is not supported."
-        )
 
     rep = {
         "YYYY": ("%04d", lambda t, dt: t.tm_year),
@@ -160,7 +156,14 @@ def _compile_format(spec):
         try:
             specifier, formatter = rep[token]
         except KeyError:
-            format_string += token[1:-1]
+            if token[0] == "[":
+                format_string += token[1:-1]
+            else:
+                raise ValueError(
+                    "Invalid time format: the provided format string contains more than six "
+                    "successive 'S' characters. This may be due to an attempt to use nanosecond "
+                    "precision, which is not supported."
+                ) from None
         else:
             format_string += specifier
             formatters.append(formatter)
