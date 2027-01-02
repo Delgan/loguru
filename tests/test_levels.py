@@ -195,11 +195,21 @@ def test_updating_level_no_not_allowed_custom():
         logger.level("foobar", 100)
 
 
-@pytest.mark.parametrize("level", [3.4, object(), set()])
+@pytest.mark.parametrize("level", [3.4, True, False, object(), set()])
 def test_log_invalid_level_type(writer, level):
     logger.add(writer)
     with pytest.raises(
         TypeError, match=r"^Invalid level, it should be an integer or a string, not: '[^']+'$"
+    ):
+        logger.log(level, "test")
+
+
+@pytest.mark.parametrize("level", [False, True])
+def test_log_bool_rejected_after_int_level_cached(writer, level):
+    logger.add(writer)
+    logger.log(int(level), "seed")
+    with pytest.raises(
+        TypeError, match=r"^Invalid level, it should be an integer or a string, not: 'bool'$"
     ):
         logger.log(level, "test")
 
@@ -226,7 +236,7 @@ def test_add_invalid_level_name(level_name):
         logger.level(level_name, 11)
 
 
-@pytest.mark.parametrize("level_value", ["1", object(), 3.4, set()])
+@pytest.mark.parametrize("level_value", ["1", True, False, object(), 3.4, set()])
 def test_add_invalid_level_type(level_value):
     with pytest.raises(TypeError):
         logger.level("test", level_value)
