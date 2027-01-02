@@ -17,7 +17,7 @@ def test_level_too_high(writer, level):
     assert writer.read() == ""
 
 
-@pytest.mark.parametrize("level", [3.4, object()])
+@pytest.mark.parametrize("level", [3.4, True, False, object()])
 def test_invalid_level_type(writer, level):
     with pytest.raises(TypeError):
         logger.add(writer, level=level)

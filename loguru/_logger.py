@@ -1000,7 +1000,7 @@ class Logger:
 
         if isinstance(level, str):
             levelno = self.level(level).no
-        elif isinstance(level, int):
+        elif isinstance(level, int) and not isinstance(level, bool):
             levelno = level
         else:
             raise TypeError(
@@ -1713,7 +1713,7 @@ class Logger:
         if icon is None:
             icon = old_icon
 
-        if not isinstance(no, int):
+        if not isinstance(no, int) or isinstance(no, bool):
             raise TypeError(
                 "Invalid level no, it should be an integer, not: '%s'" % type(no).__name__
             )
@@ -2076,6 +2076,12 @@ class Logger:
 
         if not core.handlers:
             return
+
+        if isinstance(level, bool):
+            raise TypeError(
+                "Invalid level, it should be an integer or a string, not: '%s'"
+                % type(level).__name__
+            )
 
         try:
             level_id, level_name, level_no, level_icon = core.levels_lookup[level]
